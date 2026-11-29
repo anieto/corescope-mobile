@@ -185,6 +185,12 @@ class RoutingAnalyzerBackend(
         on(selection.host, { it.channels(selection) }) { coreScope.channels(selection) }
     override suspend fun channelMessages(host: String, hash: String, offset: Int) =
         on(host, { it.channelMessages(host, hash, offset) }) { coreScope.channelMessages(host, hash, offset) }
+    override suspend fun liveChannelMessages(host: String, hash: String) =
+        on(host, { it.liveChannelMessages(host, hash) }) { coreScope.liveChannelMessages(host, hash) }
+    override suspend fun cachedChannelPreview(host: String, hash: String): Cached<ChannelMessagesResponse>? =
+        on(host, { null }) { coreScope.cachedChannelPreview(host, hash) }
+    override suspend fun regionalChannelPreviewMessages(host: String, hash: String) =
+        on(host, { it.regionalChannelPreviewMessages(host, hash) }) { coreScope.regionalChannelPreviewMessages(host, hash) }
     override suspend fun channelPackets(selection: AnalyzerSelection) =
         on(selection.host, { it.channelPackets(selection) }) { coreScope.channelPackets(selection) }
     override suspend fun observers(host: String) = on(host, { it.observers(host) }) { coreScope.observers(host) }

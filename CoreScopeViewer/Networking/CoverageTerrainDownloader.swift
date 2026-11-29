@@ -76,6 +76,7 @@ enum CoverageTerrainDownloader {
         let output = try FileHandle(forWritingTo: destination)
         defer { try? output.close() }
         let configuration = URLSessionConfiguration.ephemeral
+        NodeScopeUserAgent.apply(to: configuration)
         configuration.urlCache = nil
         configuration.httpCookieStorage = nil
         configuration.urlCredentialStorage = nil
@@ -88,7 +89,6 @@ enum CoverageTerrainDownloader {
         guard let url = URL(string: descriptor.url) else { throw CoverageTerrainDownloadFailure.corrupt }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
         request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
-        request.setValue("NodeScope-Terrain/1", forHTTPHeaderField: "User-Agent")
         if let etag = descriptor.sourceETag { request.setValue(etag, forHTTPHeaderField: "If-Match") }
         return try await withTaskCancellationHandler {
             let (bytes, response) = try await session.bytes(for: request, delegate: CoverageTerrainHTTPPolicy())

@@ -66,6 +66,7 @@ targets:
       - path: MyNodesPrototype
         excludes: [Info.plist, MyNodesPrototype.entitlements]
       - path: shared/widget/MyNodesWidgetCatalog.swift
+      - path: CoreScopeViewer/Networking/NodeScopeUserAgent.swift
       - path: CoreScopeViewer/Features/Shared/AppFont.swift
       - path: CoreScopeViewer/Features/Shared/MeshBackground.swift
       - path: CoreScopeViewer/Features/Settings/AppearanceSettings.swift

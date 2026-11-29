@@ -24,6 +24,7 @@ enum CoverageTerrainCatalogLoader {
         }
         try Task.checkCancellation()
         let configuration = URLSessionConfiguration.ephemeral
+        NodeScopeUserAgent.apply(to: configuration)
         configuration.urlCache = nil
         configuration.httpCookieStorage = nil
         configuration.urlCredentialStorage = nil

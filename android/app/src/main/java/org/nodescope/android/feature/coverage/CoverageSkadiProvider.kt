@@ -8,10 +8,11 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.*
+import org.nodescope.android.core.network.nodeScopeUserAgent
 
 /** Direct AWS discovery. ETags are opaque representation IDs, not independent content checksums. */
 object CoverageSkadiProvider {
-    private val sharedClient = OkHttpClient()
+    private val sharedClient = OkHttpClient.Builder().nodeScopeUserAgent().build()
     fun endpoint(tile: CoverageTerrainTile, legacy: Boolean = false): String {
         val name = String.format(Locale.ROOT, "%s%02d%s%03d", if (tile.south < 0) "S" else "N", kotlin.math.abs(tile.south),
             if (tile.west < 0) "W" else "E", kotlin.math.abs(tile.west))

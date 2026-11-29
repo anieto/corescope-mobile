@@ -180,6 +180,7 @@ private actor WidgetReadings {
 
     private static func fetchReading(_ endpoint: URL) async -> NodeReading? {
         let configuration = URLSessionConfiguration.ephemeral
+        NodeScopeUserAgent.apply(to: configuration)
         configuration.timeoutIntervalForRequest = 10
         configuration.timeoutIntervalForResource = 15
         configuration.httpShouldSetCookies = false

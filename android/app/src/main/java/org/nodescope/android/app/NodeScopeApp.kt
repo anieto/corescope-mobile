@@ -1121,7 +1121,8 @@ private inline fun <reified T : Any> parentEntry(nav: androidx.navigation.NavHos
 private fun channelsModel(browse: BrowseRepository?, store: () -> MonitoredChannelStore?, owner: androidx.lifecycle.ViewModelStoreOwner): ChannelsViewModel? {
     browse ?: return null
     val monitor = store() ?: return null
-    return viewModel(owner) { ChannelsViewModel(browse, monitor) }
+    val cache = (LocalContext.current.applicationContext as NodeScopeApplication).container.responses
+    return viewModel(owner) { ChannelsViewModel(browse, monitor, cache) }
 }
 
 @Composable

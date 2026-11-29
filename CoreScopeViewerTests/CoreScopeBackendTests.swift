@@ -3,6 +3,66 @@ import Testing
 @testable import CoreScopeViewer
 
 struct CoreScopeBackendTests {
+    @Test func coreScopeConversationIgnoresUnrelatedFramesAndStopsWhenClosed() throws {
+        func frame(_ fields: String) throws -> LiveEnvelope {
+            try JSONDecoder().decode(LiveEnvelope.self, from: Data(("{\"type\":\"packet\",\"data\":{" + fields + "}}").utf8))
+        }
+        let unrelated = try frame(#""id":1,"hash":"advert","payload_type":4,"decoded":{"header":{"payloadTypeName":"ADVERT"}},"observer_id":"A""#)
+        let transmission = try frame(##""id":2,"hash":"group","payload_type":5,"decoded":{"header":{"payloadTypeName":"GRP_TXT"},"payload":{"channel":"#test","channelHash":171}},"observer_id":"A""##)
+        let observation = try frame(#""id":2,"hash":"group","observer_id":"B""#)
+        let unidentified = try frame(#""id":3"#)
+        var state = ChannelConversationLiveRefresh()
+        state.setVisible(true)
+        var events: [LiveEnvelope] = []
+        func trigger(_ event: LiveEnvelope) -> Bool {
+            events.insert(event, at: 0)
+            guard let latest = LiveEnvelope.latestCoreScopeChannelEvent(in: events, name: "#test", channelHash: 171)
+            else { return false }
+            return state.receive(hash: latest.data?.hash)
+        }
+        #expect(!trigger(unrelated))
+        for index in 4...8 {
+            let observerOnly = try frame("\"id\":\(index),\"hash\":\"unrelated-\(index)\",\"observer_id\":\"C\"")
+            #expect(!trigger(observerOnly))
+        }
+        #expect(!observation.matchesCoreScopeChannel(name: "#test", channelHash: 171))
+        #expect(observation.matchesCoreScopeChannel(name: "#test", channelHash: 171, earlier: [transmission]))
+        #expect(unidentified.matchesCoreScopeChannel(name: "#test", channelHash: 171))
+        #expect(trigger(transmission))
+        #expect(!trigger(observation))
+        state.setVisible(false)
+        let next = try frame(##""id":9,"hash":"next","payload_type":5,"decoded":{"payload":{"channel":"#test"}}"##)
+        #expect(!trigger(next))
+        state.setVisible(true)
+        #expect(trigger(next))
+    }
+
+    @Test func channelSightingsOverFiveSecondsScheduleOnlyOneReloadPerHash() {
+        var history = ChannelPacketHistory()
+        let observations = [(0, "a"), (2_500, "a"), (5_000, "a"), (6_000, "b")]
+        let reloads = observations.compactMap { time, hash in history.insert(hash) ? time + 1_000 : nil }
+        #expect(reloads == [1_000, 7_000])
+        let firstUnhashed = history.insert(nil)
+        let secondUnhashed = history.insert(nil)
+        #expect(firstUnhashed && secondUnhashed)
+    }
+
+    @Test @MainActor func openingChannelReusesTheRegionalFirstPage() async throws {
+        let id = "open-once-\(UUID())"
+        let target = "/api/channels/\(id)/messages?limit=500&offset=0"
+        let session = Self.session(target: target, body: #"{"messages":[],"total":0}"#)
+        defer { session.invalidateAndCancel() }
+        let backend = try Self.backend(session: session)
+        _ = try await ChannelsViewModel.fetchRegionalPreview(using: backend, id: id)
+        let viewModel = ChannelsViewModel()
+        viewModel.configure(backend: backend)
+        let channel = MeshChannel(hash: id, name: "#test", lastMessage: nil, lastSender: nil,
+                                  messageCount: 0, lastActivity: .now)
+        await viewModel.loadMessages(channel: channel)
+        #expect(viewModel.lastUpdatedAt != nil)
+        #expect(BackendFixtureProtocol.openPageRequests(for: target) == 1)
+    }
+
     @Test func sourceInvalidationCancelsRegisteredWork() async throws {
         let source = AnalyzerSourceSession()
         let task = Task {
@@ -275,6 +335,150 @@ struct CoreScopeBackendTests {
         #expect(page.nextCursor == nil)
     }
 
+    @Test @MainActor
+    func liveChannelRefreshUsesFiftyAndPreservesPreviousMessages() async throws {
+        let url = try #require(URL(string: "https://backend.invalid"))
+        let source = AnalyzerSourceSession()
+        let initial = Self.session(target: "/api/channels/ab/messages?limit=500&offset=0", body: """
+            {"messages":[{"sender":"A","text":"older","timestamp":"2026-11-01T00:00:01Z",
+            "packetHash":"old","repeats":1,"observers":[],"hops":0}],"total":100}
+            """)
+        let live = Self.session(target: "/api/channels/ab/messages?limit=50&offset=0", body: """
+            {"messages":[{"sender":"B","text":"newer","timestamp":"2026-11-01T00:00:02Z",
+            "packetHash":"new","repeats":1,"observers":[],"hops":0}],"total":101}
+            """)
+        defer { initial.invalidateAndCancel(); live.invalidateAndCancel() }
+        let channel = MeshChannel(hash: "ab", name: "#team", lastMessage: nil, lastSender: nil,
+                                  messageCount: nil, lastActivity: .now)
+        let model = ChannelsViewModel()
+        model.configure(backend: CoreScopeBackend(client: APIClient(baseURL: url, session: initial), sourceSession: source))
+        await model.loadMessages(channel: channel)
+        #expect(model.messages.map(\.id) == ["old"])
+        model.configure(backend: CoreScopeBackend(client: APIClient(baseURL: url, session: live), sourceSession: source))
+        await model.loadMessages(channel: channel, forceRefresh: true, live: true)
+        #expect(model.messages.map(\.id) == ["old", "new"])
+        #expect(model.hasOlderMessages)
+        let cached = try await ChannelMessagesCache.shared.load(
+            for: .init(source: CoreScopeBackend(client: APIClient(baseURL: url), sourceSession: source).cacheIdentifier, sessionID: source.id, hash: "ab", requestIdentifier: "ab"),
+            using: CoreScopeBackend(client: APIClient(baseURL: url, session: initial), sourceSession: source)
+        )
+        #expect(cached.messages.map(\.id) == ["old"])
+    }
+
+    @Test @MainActor
+    func liveChannelMatchesNameFirstAndHashOnlyWithoutName() throws {
+        let channel = MeshChannel(hash: "ab", name: "#team", lastMessage: nil, lastSender: nil,
+                                  messageCount: nil, lastActivity: .now)
+        func matches(_ payload: String) throws -> Bool {
+            let json = #"{"type":"packet","data":{"id":1,"decoded":{"header":{"payloadType":5},"payload":"# + payload + "}}}"
+            let event = try JSONDecoder().decode(LiveEnvelope.self, from: Data(json.utf8))
+            return ChannelDetailScreen.isPossiblyChannelRelevant(event, channel: channel)
+        }
+        #expect(try matches(##"{"channel":"#team","channelHash":172}"##))
+        #expect(try !matches(##"{"channel":"#other","channelHash":171}"##))
+        #expect(try matches(#"{"channelHash":171}"#))
+        #expect(try !matches(#"{"channelHash":172}"#))
+    }
+
+    @Test @MainActor
+    func hashtagAndPublicLiveHashesUseExistingKeys() throws {
+        let expected = try #require(ChannelCrypto.channelHash(for: ChannelCrypto.derivedKeyHex(for: "#test")))
+        #expect(ChannelCrypto.liveChannelHash(name: "#test", id: "ab") == expected)
+        #expect(ChannelCrypto.liveChannelHash(name: "Public", id: "ab")
+                == ChannelCrypto.channelHash(for: ChannelCrypto.publicKeyHex))
+        #expect(ChannelCrypto.liveChannelHash(name: "#test", id: "ab", monitoredKeyHex: ChannelCrypto.publicKeyHex)
+                == ChannelCrypto.channelHash(for: ChannelCrypto.publicKeyHex))
+        let channel = MeshChannel(hash: "#test", name: "#test", lastMessage: nil, lastSender: nil,
+                                  messageCount: nil, lastActivity: .now)
+        func matches(_ hash: Int) throws -> Bool {
+            let body = """
+                {"type":"packet","data":{"id":1,"decoded":{"header":{"payloadType":5},"payload":{"channelHash":\(hash)}}}}
+                """
+            let event = try JSONDecoder().decode(LiveEnvelope.self, from: Data(body.utf8))
+            return ChannelDetailScreen.isPossiblyChannelRelevant(event, channel: channel)
+        }
+        #expect(try matches(expected))
+        #expect(try !matches((expected + 1) % 256))
+    }
+
+    @Test func compactConversationBlocksListUntilSidebarReturns() {
+        let now = Date(timeIntervalSince1970: 100)
+        var refresh = ChannelListLiveRefresh()
+        // SwiftUI can leave the sidebar mounted under the detail.
+        refresh.setPresentation(sidebarAppeared: true, regularWidth: false, detailAppeared: true)
+        refresh.receive(at: now)
+        let hiddenReload = refresh.begin(at: now.addingTimeInterval(3))
+        #expect(!hiddenReload)
+        #expect(refresh.deadline == nil)
+        refresh.setPresentation(sidebarAppeared: true, regularWidth: false, detailAppeared: false)
+        let catchUp = refresh.begin(at: now.addingTimeInterval(3))
+        let duplicate = refresh.begin(at: now.addingTimeInterval(4))
+        #expect(catchUp)
+        #expect(!duplicate)
+        refresh.setPresentation(sidebarAppeared: true, regularWidth: true, detailAppeared: true)
+        #expect(refresh.visible)
+    }
+
+    @Test func visibleTrafficBurstProducesAtMostThreeReloadsInFortySeconds() {
+        var refresh = ChannelListLiveRefresh()
+        refresh.setPresentation(sidebarAppeared: true, regularWidth: true, detailAppeared: true)
+        let start = Date(timeIntervalSince1970: 100)
+        var reloads = 0
+        for second in 0...40 {
+            let now = start.addingTimeInterval(Double(second))
+            if second.isMultiple(of: 3) { refresh.receive(at: now) }
+            if refresh.begin(at: now) { reloads += 1 }
+        }
+        #expect(reloads == 3)
+        let trailing = refresh.begin(at: start.addingTimeInterval(46))
+        #expect(trailing)
+    }
+
+    @Test func liveListHonorsCooldownAfterAnExplicitRequest() async throws {
+        let origin = try #require(URL(string: "https://backend.invalid"))
+        let session = Self.session(target: "/api/channels?region=SAT", body: #"{"channels":[]}"#)
+        defer { session.invalidateAndCancel() }
+        let backend = CoreScopeBackend(client: APIClient(baseURL: origin, session: session), sourceSession: AnalyzerSourceSession())
+        let key = ChannelListCache.Key(source: backend.cacheIdentifier, sessionID: backend.sourceSession.id, region: "SAT")
+        let cache = ChannelListCache()
+        await #expect(throws: CancellationError.self) {
+            _ = try await cache.load(for: key, using: backend, forceRefresh: true, canStart: { false })
+        }
+        _ = try await cache.load(for: key, using: backend, forceRefresh: true)
+        await #expect(throws: ChannelListCache.LiveCooldown.self) {
+            _ = try await cache.load(for: key, using: backend, forceRefresh: true, isLiveRefresh: true)
+        }
+    }
+
+    @Test func listLiveRefreshKeepsOneTrailingAndOneHiddenCatchUp() {
+        let start = Date(timeIntervalSince1970: 0)
+        func at(_ seconds: Double) -> Date { start.addingTimeInterval(seconds) }
+        var refresh = ChannelListLiveRefresh()
+        refresh.setVisible(true)
+        refresh.receive(at: at(0))
+        let firstReload = refresh.begin(at: at(1))
+        #expect(firstReload)
+        refresh.receive(at: at(3))
+        refresh.receive(at: at(4))
+        #expect(refresh.deadline == at(16))
+        let duringCooldown = refresh.begin(at: at(15.9))
+        #expect(!duringCooldown)
+        let trailingReload = refresh.begin(at: at(16))
+        #expect(trailingReload)
+        refresh.setVisible(false)
+        refresh.receive(at: at(19))
+        refresh.receive(at: at(20))
+        #expect(refresh.deadline == nil)
+        #expect(!refresh.visible)
+        let whileHidden = refresh.begin(at: at(32))
+        #expect(!whileHidden)
+        refresh.setVisible(true)
+        let catchUp = refresh.begin(at: at(32))
+        #expect(catchUp)
+        let duplicateCatchUp = refresh.begin(at: at(33))
+        #expect(!duplicateCatchUp)
+    }
+
     private static func session(target: String, status: Int = 200, body: String = "{}") -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [BackendFixtureProtocol.self]
@@ -476,6 +680,13 @@ private final class FixtureLiveFeed: AnalyzerLiveFeed {
 }
 
 private final class BackendFixtureProtocol: URLProtocol, @unchecked Sendable {
+    private static let requestLock = NSLock()
+    nonisolated(unsafe) private static var openPages: [String: Int] = [:]
+
+    static func openPageRequests(for target: String) -> Int {
+        requestLock.withLock { openPages.removeValue(forKey: target) ?? 0 }
+    }
+
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
@@ -488,6 +699,9 @@ private final class BackendFixtureProtocol: URLProtocol, @unchecked Sendable {
             client?.urlProtocol(self, didFailWithError: URLError(.badURL))
             return
         }
+        if url.path.contains("/open-once-"), let query = url.query {
+            Self.requestLock.withLock { Self.openPages[url.path + "?" + query, default: 0] += 1 }
+        }
         let body = request.value(forHTTPHeaderField: "X-Fixture-Body") ?? "{}"
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(body.utf8))
@@ -495,4 +709,103 @@ private final class BackendFixtureProtocol: URLProtocol, @unchecked Sendable {
     }
 
     override func stopLoading() {}
+}
+
+@MainActor
+struct RegionalChannelPreviewTests {
+    private final class Clock {
+        var now = Date()
+    }
+
+    private actor Fetches {
+        private(set) var count = 0
+
+        func load() -> [ChannelMessage] {
+            count += 1
+            return [
+                ChannelMessage(sender: "SAT", text: "Regional", timestamp: Date(timeIntervalSince1970: 1),
+                               senderTimestamp: nil, packetId: 1, packetHash: "sat", repeats: 1,
+                               observers: ["SAT"], hops: 0, snr: nil),
+                ChannelMessage(sender: "DFW", text: "Statewide", timestamp: Date(timeIntervalSince1970: 2),
+                               senderTimestamp: nil, packetId: 2, packetHash: "dfw", repeats: 1,
+                               observers: ["DFW"], hops: 0, snr: nil)
+            ]
+        }
+    }
+
+    private func channel(at date: Date) -> MeshChannel {
+        MeshChannel(hash: "team", name: "Team", lastMessage: nil, lastSender: nil, messageCount: nil, lastActivity: date)
+    }
+
+    private func backend() -> CoreScopeBackend {
+        let url = URL(string: "https://\(UUID().uuidString.lowercased()).invalid")!
+        return CoreScopeBackend(client: APIClient(baseURL: url), sourceSession: AnalyzerSourceSession())
+    }
+
+    @Test func stalePreviewWaitsForCooldownAndRefreshesWithoutAnotherEvent() async throws {
+        let clock = Clock()
+        let requests = Fetches()
+        var scheduledDelay: TimeInterval?
+        let release = AsyncStream<Void>.makeStream()
+        let model = ChannelsViewModel(previewCache: APIResponseCache(), previewNow: { clock.now },
+                                      previewSleep: { delay in
+            scheduledDelay = delay
+            for await _ in release.stream { break }
+        }, fetchPreviewMessages: { _, _ in await requests.load() })
+        defer {
+            model.stopRegionalPreviewRefresh()
+            release.continuation.finish()
+        }
+
+        model.configure(backend: backend())
+        model.channels = [channel(at: clock.now)]
+        model.loadRegionalPreviews(region: "SAT", listVisible: false) { $0 == "SAT" }
+        #expect(await requests.count == 0)
+        model.loadRegionalPreviews(region: "SAT") { $0 == "SAT" }
+        try await until { model.regionalPreviews["team"]?.text == "Regional" }
+        clock.now.addTimeInterval(10)
+        model.channels = [channel(at: clock.now)]
+        model.loadRegionalPreviews(region: "SAT") { $0 == "SAT" }
+        try await until { scheduledDelay != nil }
+        #expect(scheduledDelay == 50)
+        #expect(await requests.count == 1)
+        clock.now.addTimeInterval(50)
+        release.continuation.yield(())
+        try await until { await requests.count == 2 }
+    }
+
+    @Test func reopeningUsesSavedPreviewForUnchangedActivity() async throws {
+        let clock = Clock()
+        let source = backend()
+        let cacheKey = "regional-channel-previews-v2|\(source.cacheIdentifier)|SAT"
+        let requests = Fetches()
+        func makeModel() -> ChannelsViewModel {
+            ChannelsViewModel(previewCache: APIResponseCache(), previewNow: { clock.now },
+                              fetchPreviewMessages: { _, _ in await requests.load() })
+        }
+        let first = makeModel()
+        first.configure(backend: source)
+        first.channels = [channel(at: clock.now)]
+        first.loadRegionalPreviews(region: "SAT") { $0 == "SAT" }
+        let disk = APIResponseCache()
+        try await until { await disk.savedAt(for: cacheKey) != nil }
+        first.stopRegionalPreviewRefresh()
+
+        let reopened = makeModel()
+        defer { reopened.stopRegionalPreviewRefresh() }
+        reopened.configure(backend: source)
+        reopened.channels = first.channels
+        reopened.loadRegionalPreviews(region: "SAT") { $0 == "SAT" }
+        try await until { reopened.regionalPreviews["team"]?.text == "Regional" }
+        #expect(await requests.count == 1)
+    }
+
+    private func until(_ condition: () async -> Bool) async throws {
+        for _ in 0..<200 {
+            if await condition() { return }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        Issue.record("Timed out waiting for a regional preview event")
+        throw CancellationError()
+    }
 }

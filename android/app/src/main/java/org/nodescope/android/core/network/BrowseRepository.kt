@@ -2,6 +2,7 @@ package org.nodescope.android.core.network
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
@@ -29,6 +30,12 @@ interface BrowseRepository {
      * CoreScope reports the channel's total, Beacon the loaded count plus one while more remain.
      */
     suspend fun channelMessages(host: String, hash: String, offset: Int = 0): ChannelMessagesResponse
+    suspend fun cachedChannelPreview(host: String, hash: String): Cached<ChannelMessagesResponse>? = null
+    /** Preview-only fetch, using the same latest 500 messages as iOS. */
+    suspend fun regionalChannelPreviewMessages(host: String, hash: String): ChannelMessagesResponse =
+        channelMessages(host, hash)
+    suspend fun liveChannelMessages(host: String, hash: String): ChannelMessagesResponse =
+        channelMessages(host, hash)
     suspend fun channelPackets(selection: AnalyzerSelection): List<ChannelPacket>
     suspend fun observers(host: String): List<MeshObserver>
     suspend fun observerAnalytics(host: String, id: String): ObserverAnalytics
@@ -93,7 +100,8 @@ fun nodeAnalyticsUrl(host: String, publicKey: String, days: Int): HttpUrl =
  * so channels simply come back empty.
  */
 class HttpBrowseRepository(private val client: BodySource, private val ephemeral: BodySource = client,
-    private val cache: ResponseCache? = null) : BrowseRepository {
+    private val cache: ResponseCache? = null,
+    private val channelRequestClock: () -> Long = { System.nanoTime() / 1_000_000 }) : BrowseRepository {
     constructor(client: OkHttpClient, cache: ResponseCache? = null) : this(client.saving(cache), client.saving(null), cache)
 
     private data class RepeaterCatalogAttempt(
@@ -162,7 +170,60 @@ class HttpBrowseRepository(private val client: BodySource, private val ephemeral
         protocolJson.decodeFromString<ChannelsResponse>(ephemeral.read(channelsUrl(selection))).channels
 
     override suspend fun channelMessages(host: String, hash: String, offset: Int) =
-        protocolJson.decodeFromString<ChannelMessagesResponse>(ephemeral.read(channelMessagesUrl(host, hash, offset)))
+        readChannelMessages(channelMessagesUrl(host, hash, offset))
+
+    private val previewLoads = RequestFlights<HttpUrl, Cached<ChannelMessagesResponse>>(finishWhenCallerLeaves = true)
+    private val previewPages = linkedMapOf<HttpUrl, Cached<ChannelMessagesResponse>>()
+
+    override suspend fun cachedChannelPreview(host: String, hash: String): Cached<ChannelMessagesResponse>? {
+        val key = channelMessagesUrl(host, hash)
+        return previewLoads.existing(key) ?: synchronized(previewPages) {
+            previewPages[key]?.takeIf { System.currentTimeMillis() - it.savedAt < 30_000 }
+        }
+    }
+
+    override suspend fun regionalChannelPreviewMessages(host: String, hash: String): ChannelMessagesResponse {
+        val key = channelMessagesUrl(host, hash)
+        return previewLoads.load(key) {
+            val page = Cached(newestChannelMessages(host, hash, 500), System.currentTimeMillis())
+            synchronized(previewPages) {
+                previewPages.remove(key)
+                previewPages[key] = page
+                if (previewPages.size > 32) previewPages.remove(previewPages.keys.first())
+            }
+            page
+        }.value
+    }
+
+    override suspend fun liveChannelMessages(host: String, hash: String) =
+        newestChannelMessages(host, hash, 50)
+
+    private suspend fun newestChannelMessages(host: String, hash: String, limit: Int): ChannelMessagesResponse {
+        val url = channelMessagesUrl(host, hash).newBuilder()
+            .addQueryParameter("limit", limit.toString())
+            .addQueryParameter("offset", "0")
+            .build()
+        return readChannelMessages(url)
+    }
+
+    private val channelRequestMutex = Mutex()
+    private val channelRequests = mutableMapOf<HttpUrl, Long>()
+
+    private suspend fun readChannelMessages(url: HttpUrl): ChannelMessagesResponse {
+        // Use the endpoint without paging parameters so the preview and conversation share a slot.
+        val key = url.newBuilder().query(null).build()
+        while (true) {
+            val wait = channelRequestMutex.withLock {
+                val now = channelRequestClock()
+                val remaining = channelRequests[key]?.let { it + 1_000 - now } ?: 0L
+                if (remaining <= 0) channelRequests[key] = now
+                remaining
+            }
+            if (wait <= 0) break
+            delay(wait)
+        }
+        return protocolJson.decodeFromString(ephemeral.read(url))
+    }
 
     override suspend fun channelPackets(selection: AnalyzerSelection) = parseChannelPackets(ephemeral.read(channelPacketsUrl(selection)))
 

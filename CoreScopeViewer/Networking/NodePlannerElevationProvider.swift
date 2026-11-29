@@ -200,7 +200,9 @@ actor OpenMeteoElevationProvider: NodePlannerElevationProviding {
 
         let (data, response): (Data, URLResponse)
         do {
-            (data, response) = try await session.data(from: url)
+            var request = URLRequest(url: url)
+            NodeScopeUserAgent.apply(to: &request)
+            (data, response) = try await session.data(for: request)
         } catch is CancellationError {
             throw CancellationError()
         } catch {

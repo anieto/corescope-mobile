@@ -231,17 +231,21 @@ struct ExploreScreen: View {
             nodeViewModel.resetForAnalyzerSource()
             nodeViewModel.configure(settings: settings)
             observerViewModel.configure(settings: settings)
-            channelViewModel.configure(settings: settings)
             searchPackets = []
             async let nodes: Void = nodeViewModel.loadNodes(region: nil)
             async let observers: Void = observerViewModel.loadObservers()
-            async let channels: Void = channelViewModel.loadChannels(region: nil)
             async let packets: Void = loadSearchPackets()
             await nodes
             if !Task.isCancelled { initialNodeLoadFinished = true }
-            _ = await (observers, channels, packets)
+            _ = await (observers, packets)
             refreshFavoriteNodeSnapshots()
             openRequestedDeepLinkIfAvailable()
+        }
+        .task(id: "\(settings.sourceSession.id)|\(isTabActive)") {
+            channelViewModel.setChannelListVisible(isTabActive)
+            guard isTabActive else { return }
+            channelViewModel.configure(settings: settings)
+            await channelViewModel.loadChannels(region: nil)
         }
         .task(id: "\(settings.sourceSession.id)|\(isTabActive)") {
             guard isTabActive else { return }
@@ -404,6 +408,7 @@ struct ExploreScreen: View {
     }
 
     private func refreshExploreData() async {
+        guard isTabActive else { return }
         async let nodes: Void = nodeViewModel.loadNodes(region: nil, forceRefresh: true)
         async let observers: Void = observerViewModel.loadObservers(forceRefresh: true)
         async let channels: Void = channelViewModel.loadChannels(region: nil, forceRefresh: true)

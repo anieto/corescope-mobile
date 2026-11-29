@@ -28,9 +28,8 @@ class NodeScopeApplication : Application() {
 }
 class AppContainer(application: Application) {
     val preferences = AndroidPreferences(application, BuildConfig.VERSION_NAME)
-    val client = OkHttpClient.Builder().addInterceptor { chain ->
-        chain.proceed(chain.request().newBuilder().header("User-Agent", "NodeScope-Android/${BuildConfig.VERSION_NAME}").build())
-    }.connectTimeout(15, TimeUnit.SECONDS)
+    val client = OkHttpClient.Builder().nodeScopeUserAgent()
+        .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS).callTimeout(30, TimeUnit.SECONDS).build()
     /** Public-domain OurAirports IATA positions, used where an analyzer lacks region centers. */
     private val airports by lazy {

@@ -1,5 +1,6 @@
 package org.nodescope.android.feature.channels
 
+import android.os.SystemClock
 import androidx.compose.ui.res.stringResource
 import org.nodescope.android.R
 import androidx.compose.material.icons.Icons
@@ -33,8 +34,13 @@ fun ChannelsListDetailScreen(
         packet = null
         selectedId = null
     }
+    val latestChannelTraffic = feed.packets.firstOrNull { it.isLive && (it.payloadType == 5 || it.payloadType == null) }
+    LaunchedEffect(model, selection, latestChannelTraffic?.key) {
+        model.listLiveRefresh.observe(selection, latestChannelTraffic?.key, SystemClock.elapsedRealtime(),
+            latestChannelTraffic?.hash?.takeIf { feed.beacon == null })
+    }
     val contentStates = rememberSaveableStateHolder()
-    val channels by model.channels.state.collectAsStateWithLifecycle()
+    val channels by model.channels.collectAsStateWithLifecycle()
     val messages by model.messages.state.collectAsStateWithLifecycle()
     // A Beacon reset re-matched the open channel: follow it, and move its favorite and recent entry.
     val recovered = messages.value?.recovered?.takeIf { messages.key == selection.host to selectedId }
@@ -55,8 +61,17 @@ fun ChannelsListDetailScreen(
         emptyIcon = Icons.Outlined.Forum, onCloseDetail = ::closeDetails,
         listPane = { showSelection ->
             ChannelsScreen(model, selection, feed, regionControl, onClearRegion,
-                onChannel = { packet = null; selectedId = it.id; selectedName = it.name }, onAdd = onAdd,
+                onChannel = {
+                    if (!showSelection) {
+                        model.listLiveRefresh.setVisible(false)
+                        model.stopRegionalPreviewRefresh()
+                    }
+                    packet = null
+                    selectedId = it.id
+                    selectedName = it.name
+                }, onAdd = onAdd,
                 selectedId = selectedId.takeIf { showSelection }, resetRequest = resetRequest,
+                openChannelId = selectedId, listVisible = isChannelListVisible(showSelection, selectedId),
                 favoriteIds = library.favorites.filter { it.kind == SavedKind.CHANNEL }.mapTo(mutableSetOf()) { it.entityId })
         },
         detailPane = { id ->
@@ -80,3 +95,6 @@ fun ChannelsListDetailScreen(
         },
     )
 }
+
+internal fun isChannelListVisible(twoPanes: Boolean, openChannelId: String?): Boolean =
+    twoPanes || openChannelId == null

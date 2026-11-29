@@ -9,6 +9,22 @@ struct CoreScopeAccountSyncTests {
     private let c = String(repeating: "c", count: 64)
     private let d = String(repeating: "d", count: 64)
 
+    @Test func simultaneousAccountChecksShareOneRequest() async throws {
+        let fixture = AccountFixture()
+        AccountFixtureProtocol.fixture = fixture
+        fixture.beforeResponse = { _ in try? await Task.sleep(for: .milliseconds(100)) }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [AccountFixtureProtocol.self]
+        let origin = try #require(URL(string: "https://account-share.fixture"))
+        let first = try CoreScopeAccountClient(origin: origin, configuration: configuration, cookie: "shared")
+        let second = try CoreScopeAccountClient(origin: origin, configuration: configuration, cookie: "shared")
+        async let a = first.me()
+        async let b = second.me()
+        let users = try await [a, b]
+        #expect(users.map(\.id) == [7, 7])
+        #expect(fixture.requests.map { $0.url?.path } == ["/api/auth/me"])
+    }
+
     @Test func notificationsDecodePushRelayWithLegacyFallback() throws {
         let current = #"{"relayOrigin":"https://push.nodescope.app","analyzerId":"current","contractVersion":1,"platforms":["ios"]}"#
         let legacy = #"{"relayOrigin":"https://push.nodescope.app","analyzerId":"legacy","contractVersion":1,"platforms":["ios"]}"#

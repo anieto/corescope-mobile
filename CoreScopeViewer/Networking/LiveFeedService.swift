@@ -72,8 +72,10 @@ final class LiveFeedService {
     }
 
     func connect() {
-        disconnect()
         let source = settings.webSocketURL.absoluteString
+        if feed is CoreScopeLiveFeed,
+           connectedSource == source, connectedSession == settings.sourceSession.id { return }
+        disconnect()
         if connectedSource != source || connectedSession != settings.sourceSession.id {
             recentEvents = []
             connectedSource = source

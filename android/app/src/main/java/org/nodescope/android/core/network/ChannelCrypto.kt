@@ -36,6 +36,17 @@ object ChannelCrypto {
         if (channelName == "Public") PUBLIC_KEY_HEX
         else sha256(channelName.toByteArray()).copyOf(16).toHex()
 
+    fun liveChannelHash(name: String, id: String, monitoredKeyHex: String? = null): Int? {
+        monitoredKeyHex?.let(::channelHash)?.let { return it }
+        val derivedName = when {
+            name.equals("Public", ignoreCase = true) || name.equals("#Public", ignoreCase = true) -> "Public"
+            name.startsWith("#") -> name
+            else -> null
+        }
+        if (derivedName != null) return channelHash(keyHexFor(derivedName))
+        return id.takeIf { it.length == 2 }?.toIntOrNull(16)
+    }
+
     fun channelHash(keyHex: String): Int? = hexBytes(keyHex)?.let { sha256(it)[0].toInt() and 0xFF }
 
     fun generateKeyHex(random: SecureRandom = SecureRandom()): String = ByteArray(16).also(random::nextBytes).toHex()

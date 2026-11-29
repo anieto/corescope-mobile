@@ -14,6 +14,7 @@ import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
+import org.nodescope.android.core.network.nodeScopeUserAgent
 import org.nodescope.android.core.network.read
 import kotlin.math.*
 
@@ -64,7 +65,7 @@ fun interface LinkTerrainProviding {
 /** Coordinates go only to Open-Meteo, never the selected analyzer. Cache is bounded and expires after 30 days. */
 class LinkTerrainProvider(
     private val cacheFile: File,
-    private val client: OkHttpClient = OkHttpClient(),
+    private val client: OkHttpClient = OkHttpClient.Builder().nodeScopeUserAgent().build(),
     private val endpoint: HttpUrl = "https://api.open-meteo.com/v1/elevation".toHttpUrl(),
     private val now: () -> Long = System::currentTimeMillis,
 ) : LinkTerrainProviding {

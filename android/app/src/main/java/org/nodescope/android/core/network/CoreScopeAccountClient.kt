@@ -6,6 +6,11 @@ import org.nodescope.android.R
 import android.content.Context
 import java.util.Base64
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -121,16 +126,43 @@ data class AccountRepeaterEdit(
 @Serializable
 private data class AccountRepeatersResponse(val repeaters: List<AccountRepeater>)
 
+internal class RequestFlights<K, V>(private val finishWhenCallerLeaves: Boolean = false) {
+    private val requests = mutableMapOf<K, CompletableDeferred<V>>()
+
+    suspend fun existing(key: K): V? = synchronized(requests) { requests[key] }?.await()
+
+    suspend fun load(key: K, request: suspend () -> V): V {
+        val candidate = CompletableDeferred<V>()
+        val task = synchronized(requests) { requests.getOrPut(key) { candidate } }
+        if (task !== candidate) return task.await()
+        suspend fun complete(): V {
+            try {
+                return request().also { task.complete(it) }
+            } catch (error: Throwable) {
+                task.completeExceptionally(error)
+                throw error
+            } finally {
+                synchronized(requests) { requests.remove(key) }
+            }
+        }
+        if (!finishWhenCallerLeaves) return complete()
+        // An opening conversation can take over the page already requested by its disappearing list.
+        CoroutineScope(currentCoroutineContext().minusKey(Job)).launch { runCatching { complete() } }
+        return task.await()
+    }
+}
+
 /** No shared cookies/cache/interceptors or redirects: credentials never accompany public requests. */
 class CoreScopeAccountClient(
     val origin: HttpUrl,
     cookie: String? = null,
     private val save: (String?) -> Unit = {},
-    private val http: OkHttpClient = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
+    private val http: OkHttpClient = OkHttpClient.Builder().nodeScopeUserAgent().followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).callTimeout(30, TimeUnit.SECONDS).build(),
 ) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-    private var cookie = cookie
+    @Volatile private var cookie = cookie
+    private val localReads = RequestFlights<Pair<String, String?>, String>()
     private val lock = Mutex()
     private fun persist(token: String?) {
         try { save(token) } catch (_: Exception) { throw AccountException(AccountException.Kind.STORAGE) }
@@ -246,7 +278,15 @@ class CoreScopeAccountClient(
     }
 
     private suspend fun request(path: String, method: String = "GET", body: String? = null,
-                                csrf: String? = null, authenticated: Boolean = true): String = lock.withLock {
+                                csrf: String? = null, authenticated: Boolean = true): String {
+        if (method == "GET" && (path == "api/auth/me" || path == "api/account/notifications")) {
+            return localReads.load(path to cookie) { performRequest(path, method, body, csrf, authenticated) }
+        }
+        return performRequest(path, method, body, csrf, authenticated)
+    }
+
+    private suspend fun performRequest(path: String, method: String, body: String?,
+                                       csrf: String?, authenticated: Boolean): String = lock.withLock {
         if (authenticated && cookie == null) throw AccountException(AccountException.Kind.SIGNED_OUT)
         myNodesCoreScopeCooldown.check(origin.toString(), System.currentTimeMillis())
         val url = origin.newBuilder().addPathSegments(path).build()
@@ -255,7 +295,10 @@ class CoreScopeAccountClient(
             .method(method, if (method == "GET") null else (body ?: "").toRequestBody("application/json".toMediaType()))
         if (authenticated) request.header("Cookie", "cs_session=$cookie")
         csrf?.let { request.header("X-CS-CSRF", it) }
-        val result = execute(request.build())
+        val built = request.build()
+        val result = if (method == "GET" && (path == "api/auth/me" || path == "api/account/notifications")) {
+            accountReads.load(built.url to built.header("Cookie")) { execute(built) }
+        } else execute(built)
         result.cookies.firstOrNull { it.name == "cs_session" }?.let {
             val value = it.value.takeIf { token -> token.isNotEmpty() && it.expiresAt > System.currentTimeMillis() }
             persist(value)
@@ -306,6 +349,8 @@ class CoreScopeAccountClient(
     }
 
     companion object {
+        private val accountReads = RequestFlights<Pair<HttpUrl, String?>, Result>()
+
         fun forSource(context: Context, host: String): CoreScopeAccountClient {
             val origin = "https://${normalizeHost(host)}/".toHttpUrl()
             val storage = AccountSessionStore(context)

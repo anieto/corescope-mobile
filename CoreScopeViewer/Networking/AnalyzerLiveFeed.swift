@@ -123,9 +123,13 @@ final class CoreScopeLiveFeed: NSObject, AnalyzerLiveFeed, URLSessionWebSocketDe
 
     func connect() {
         stopSocket()
-        let session = URLSession(configuration: .default, delegate: self, delegateQueue: nil)
+        let configuration = URLSessionConfiguration.default
+        NodeScopeUserAgent.apply(to: configuration)
+        let session = URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
         self.session = session
-        let socket = session.webSocketTask(with: url)
+        var request = URLRequest(url: url)
+        NodeScopeUserAgent.apply(to: &request)
+        let socket = session.webSocketTask(with: request)
         self.socket = socket
         continuation.yield(.disconnected(nil))
         socket.resume()
@@ -200,8 +204,9 @@ final class CoreScopeLiveFeed: NSObject, AnalyzerLiveFeed, URLSessionWebSocketDe
     }
 
     private func connectionFailed(_ message: String) {
+        // The receive loop, close delegate and foreground ping can report one socket failure.
+        guard reconnectTask == nil else { return }
         continuation.yield(.disconnected(message))
-        reconnectTask?.cancel()
         // Failures right after returning to the foreground are the suspension, not the server.
         let delay: Duration = foregroundedAt.map { Date.now.timeIntervalSince($0) < 5 } == true ? .zero : .seconds(3)
         foregroundedAt = nil

@@ -130,6 +130,7 @@ struct AnalyzerDiagnosticsService: Sendable {
         beaconBackend = settings.beaconBackend
 
         let configuration = URLSessionConfiguration.ephemeral
+        NodeScopeUserAgent.apply(to: configuration)
         configuration.timeoutIntervalForRequest = 10
         configuration.timeoutIntervalForResource = 15
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData

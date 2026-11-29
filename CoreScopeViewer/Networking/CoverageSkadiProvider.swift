@@ -39,6 +39,7 @@ enum CoverageSkadiProvider {
                          protocolClasses: [AnyClass]? = nil) async throws -> [CoverageTerrainDescriptor] {
         guard (0.05...60).contains(timeout) else { throw CoverageTerrainDownloadFailure.invalidLimits }
         let configuration = URLSessionConfiguration.ephemeral
+        NodeScopeUserAgent.apply(to: configuration)
         configuration.urlCache = nil
         configuration.httpCookieStorage = nil
         configuration.urlCredentialStorage = nil

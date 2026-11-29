@@ -29,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.nodescope.android.core.design.*
 import org.nodescope.android.core.model.AnalyzerSelection
 import org.nodescope.android.core.network.LiveFeedState
+import org.nodescope.android.core.network.ChannelCrypto
 
 @Composable
 fun ChannelDetailScreen(
@@ -50,13 +51,25 @@ fun ChannelDetailScreen(
 
     fun refresh(force: Boolean) {
         // Beacon has no payloads to decrypt on the phone; its server-decrypted channels load normally.
-        if (monitored != null) { if (!beacon) model.packets.load(selection, force) } else model.messages.load(messageKey, force)
+        if (monitored != null) { if (!beacon) model.packets.load(selection, force) } else model.loadMessages(messageKey, force, beacon)
     }
     LaunchedEffect(selection, channelId, monitored != null, beacon) { refresh(false) }
     // Beacon announces each decrypted message on its channel, so only that channel reloads;
     // other sources reload after channel-type packets.
     if (beacon && monitored == null) BeaconChannelRefresh(feed, channelId) { refresh(true) }
-    else LiveChannelRefresh(feed) { refresh(true) }
+    else {
+        val hash = remember(monitored?.keyHex, channelId, channelName) {
+            ChannelCrypto.liveChannelHash(channelName, channelId, monitored?.keyHex)
+        }
+        LiveChannelRefresh(feed, messageKey, channelName, hash) {
+            if (monitored != null) refresh(true) else model.loadLiveMessages(messageKey)
+        }
+        if (monitored == null) {
+            DisposableEffect(model, messageKey) {
+                onDispose { model.cancelLiveMessages(messageKey) }
+            }
+        }
+    }
 
     val loadState = if (monitored != null) packetState else messageState
     val raw = remember(monitored, packetState, messageState, olderState) {
@@ -68,7 +81,7 @@ fun ChannelDetailScreen(
     // Server conversations page back on request, as on iOS; monitored ones only ever see recent traffic.
     val shownTotal = messageState.value?.takeIf { messageState.key == messageKey }?.let { newest ->
         val older = olderState.takeIf { it.key == messageKey }
-        val loaded = newest.messages.size + older?.messages.orEmpty().size
+        val loaded = older?.nextOffset ?: (newest.messages.size + older?.messages.orEmpty().size)
         (older?.total ?: newest.total)?.takeIf { loaded < it }
     }
     val hasOlder = monitored == null && shownTotal != null

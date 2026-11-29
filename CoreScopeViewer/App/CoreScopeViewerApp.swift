@@ -191,6 +191,7 @@ struct NodeScopeApp: App {
     private struct WidgetWatches {
         let request: WidgetWatchRequest
         let nodes: [CoreScopeWatchedNode]
+        let lastSuccess: ContinuousClock.Instant?
     }
 
     private var widgetWatchRequest: WidgetWatchRequest? {
@@ -228,7 +229,13 @@ struct NodeScopeApp: App {
 
     private func refreshWidgetWatches(_ request: WidgetWatchRequest) async {
         let session = settings.sourceSession
+        if let previous = widgetWatches, previous.request == request,
+           let lastSuccess = previous.lastSuccess, lastSuccess.duration(to: .now) < .seconds(60) {
+            openWidgetSelectionIfReady()
+            return
+        }
         var nodes: [CoreScopeWatchedNode] = []
+        var lastSuccess: ContinuousClock.Instant?
         do {
             let origin = settings.baseURL
             if let cookie = try AccountSessionKeychain.load(origin: origin.absoluteString) {
@@ -241,6 +248,7 @@ struct NodeScopeApp: App {
                     })
                 if try await client.me().id == request.accountID {
                     nodes = try await client.notifications().watches
+                    lastSuccess = .now
                 }
             }
         } catch CoreScopeAccountError.signedOut {
@@ -252,7 +260,7 @@ struct NodeScopeApp: App {
             }
         }
         guard !Task.isCancelled, session.isCurrent, widgetWatchRequest == request else { return }
-        widgetWatches = WidgetWatches(request: request, nodes: nodes)
+        widgetWatches = WidgetWatches(request: request, nodes: nodes, lastSuccess: lastSuccess)
         openWidgetSelectionIfReady()
     }
 

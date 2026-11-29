@@ -139,6 +139,7 @@ final class StagingPush {
 
     private let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
+        NodeScopeUserAgent.apply(to: config)
         config.httpShouldSetCookies = false
         config.httpCookieStorage = nil
         config.timeoutIntervalForRequest = 12

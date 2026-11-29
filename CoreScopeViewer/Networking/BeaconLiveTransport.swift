@@ -15,8 +15,12 @@ final class BeaconURLSocket: BeaconSocket {
     private let task: URLSessionWebSocketTask
 
     init(url: URL) {
-        session = URLSession(configuration: .ephemeral)
-        task = session.webSocketTask(with: URLRequest(url: url, timeoutInterval: 20))
+        let configuration = URLSessionConfiguration.ephemeral
+        NodeScopeUserAgent.apply(to: configuration)
+        session = URLSession(configuration: configuration)
+        var request = URLRequest(url: url, timeoutInterval: 20)
+        NodeScopeUserAgent.apply(to: &request)
+        task = session.webSocketTask(with: request)
         task.maximumMessageSize = 1_048_576
         task.resume()
     }

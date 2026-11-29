@@ -93,7 +93,7 @@ class StagingPush private constructor(context: Context) {
     private val lock = Mutex()
     private val version = MutableStateFlow(0)
     val changes = version.asStateFlow()
-    private val http = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
+    private val http = OkHttpClient.Builder().nodeScopeUserAgent().followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).callTimeout(12, TimeUnit.SECONDS).build()
 
     private fun load(): Saved = secrets.load(STORAGE_KEY)?.let { pushJson.decodeFromString<Saved>(it) } ?: Saved()

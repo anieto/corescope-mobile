@@ -1,5 +1,6 @@
 package org.nodescope.android
 
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -248,6 +249,33 @@ class CoreScopeAccountSyncTest {
         assertEquals("Roof", library.node(b)?.name)
         library.applyAccountNodes(setOf(a, b), emptyMap())
         assertEquals(2, library.state.favorites.size)
+    }
+
+    @Test fun simultaneousAccountChecksShareOneRequest() = runBlocking {
+        val requests = java.util.concurrent.atomic.AtomicInteger()
+        val reached = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            requests.incrementAndGet()
+            reached.countDown()
+            check(release.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("Fixture")
+                .body("""{"id":7,"email":"fixture@example.test","displayName":"Test","csrfToken":"csrf"}"""
+                    .toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val origin = "https://account-share.fixture/".toHttpUrl()
+        val first = CoreScopeAccountClient(origin, "shared", http = http)
+        val second = CoreScopeAccountClient(origin, "shared", http = http)
+        val a = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { first.me() }
+        try {
+            assertTrue(reached.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            val b = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { second.me() }
+            release.countDown()
+            assertEquals(listOf(7L, 7L), listOf(a.await().id, b.await().id))
+            assertEquals(1, requests.get())
+        } finally {
+            release.countDown()
+        }
     }
 
     @Test fun renewalOriginCsrfConflictAndSignout() = runBlocking {

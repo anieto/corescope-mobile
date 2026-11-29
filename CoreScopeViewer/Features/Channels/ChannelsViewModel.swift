@@ -11,19 +11,26 @@ final class ChannelsViewModel {
     var hasOlderMessages = false
     private var loadedMessageHash: String?
     private var nextMessageOffset = 0
+    private var isLoadingConversation = false
     var errorMessage: String?
     var lastUpdatedAt: Date?
     var recoveredChannel: MeshChannel?
 
     private var apiClient: (any AnalyzerBackend)?
     private var configuredSourceIdentifier: String?
+    private(set) var isChannelListVisible = true
+
+    func setChannelListVisible(_ visible: Bool) {
+        isChannelListVisible = visible
+        if !visible { stopRegionalPreviewRefresh() }
+    }
 
     /// A channel's latest message as heard in the selected region, by the same rule as the channel
     /// screen: the message's listed observer is in the region. The server's own preview counts a
     /// message if any observer in the region heard it, and since channel messages flood the whole
     /// network that was nearly always the statewide latest. `text` is nil when none of the recent
     /// messages were heard there.
-    struct RegionalPreview: Equatable, Sendable {
+    struct RegionalPreview: Codable, Equatable, Sendable {
         let text: String?
         let sender: String?
         let timestamp: Date?
@@ -32,22 +39,59 @@ final class ChannelsViewModel {
     /// By channel hash, for `regionalPreviewScope` (the region and source they were worked out for).
     private(set) var regionalPreviews: [String: RegionalPreview] = [:]
     private var regionalPreviewScope: String?
-    /// The server's `lastActivity` each preview was worked out at, so only channels with new
-    /// messages are fetched again when the list refreshes.
-    private var regionalPreviewActivity: [String: Date] = [:]
+    private struct StoredPreview: Codable, Sendable {
+        let activity: Date
+        let requestedAt: Date
+        let preview: RegionalPreview
+    }
+
+    private static let previewLifetime: TimeInterval = 24 * 60 * 60
+    private static let previewCooldown: TimeInterval = 60
+    private let previewCache: APIResponseCache
+    private let previewNow: () -> Date
+    private let previewSleep: (TimeInterval) async throws -> Void
+    private let fetchPreviewMessages: @Sendable (any AnalyzerBackend, String) async throws -> [ChannelMessage]
+    @ObservationIgnored private var previewTask: Task<Void, Never>?
+    @ObservationIgnored private var previewWake: Task<Void, Never>?
+    private var previewGeneration = UUID()
+    private var storedPreviews: [String: StoredPreview] = [:]
+    private var previewAttempts: [String: Date] = [:]
+    private var previewFailures: [String: Date] = [:]
+    private var previewObserverFilter: ((String) -> Bool)?
+    private var restoredPreviews = false
+    private var openPreviewChannelID: String?
+
+    init(previewCache: APIResponseCache = .shared, previewNow: @escaping () -> Date = Date.init,
+         previewSleep: @escaping (TimeInterval) async throws -> Void = { try await Task.sleep(for: .seconds($0)) },
+         fetchPreviewMessages: @escaping @Sendable (any AnalyzerBackend, String) async throws -> [ChannelMessage] =
+            ChannelsViewModel.fetchRegionalPreview) {
+        self.previewCache = previewCache
+        self.previewNow = previewNow
+        self.previewSleep = previewSleep
+        self.fetchPreviewMessages = fetchPreviewMessages
+    }
+
+    nonisolated static func fetchRegionalPreview(using backend: any AnalyzerBackend, id: String) async throws -> [ChannelMessage] {
+        try await ChannelMessagesCache.shared.load(for: .init(
+            source: backend.cacheIdentifier, sessionID: backend.sourceSession.id,
+            hash: id, requestIdentifier: id
+        ), using: backend).messages
+    }
 
     func configure(settings: AnalyzerSettings) {
-        let client = AnalyzerBackendFactory.make(settings: settings)
+        configure(backend: AnalyzerBackendFactory.make(settings: settings))
+    }
+
+    func configure(backend client: any AnalyzerBackend) {
         if apiClient?.sourceSession.id != client.sourceSession.id {
             channels = []
-            regionalPreviews = [:]
-            regionalPreviewActivity = [:]
-            regionalPreviewScope = nil
+            resetRegionalPreviews()
             messages = []
             loadedMessageHash = nil
             hasOlderMessages = false
             isLoading = false
             isLoadingOlderMessages = false
+            isLoadingConversation = false
             lastUpdatedAt = nil
             errorMessage = nil
             recoveredChannel = nil
@@ -56,8 +100,9 @@ final class ChannelsViewModel {
         apiClient = client
     }
 
-    func loadChannels(region: String?, forceRefresh: Bool = false) async {
-        guard let apiClient else { return }
+    func loadChannels(region: String?, forceRefresh: Bool = false, isLiveRefresh: Bool = false,
+                      onCooldown: ((Date) -> Void)? = nil) async {
+        guard isChannelListVisible, let apiClient else { return }
         guard supports(.serverChannels, using: apiClient) else { return }
         isLoading = channels.isEmpty
         defer { if apiClient.sourceSession.isCurrent { isLoading = false } }
@@ -70,65 +115,151 @@ final class ChannelsViewModel {
             let result = try await ChannelListCache.shared.load(
                 for: key,
                 using: apiClient,
-                forceRefresh: forceRefresh
+                forceRefresh: forceRefresh,
+                isLiveRefresh: isLiveRefresh,
+                canStart: { [weak self] in self?.isChannelListVisible == true }
             )
             try apiClient.sourceSession.check()
+            try Task.checkCancellation()
             channels = result
             lastUpdatedAt = .now
             errorMessage = nil
+        } catch let cooldown as ChannelListCache.LiveCooldown {
+            if apiClient.sourceSession.isCurrent { onCooldown?(cooldown.until) }
         } catch {
             guard apiClient.sourceSession.isCurrent, !Task.isCancelled, !(error is CancellationError) else { return }
             errorMessage = error.localizedDescription
         }
     }
 
-    /// Works out `regionalPreviews` for the loaded channels. Only CoreScope sources: Beacon's
-    /// channel list isn't regional. `isInRegion` says whether an observer (by name) is in the
-    /// selected region.
-    func loadRegionalPreviews(region: String?, isInRegion: @escaping (String) -> Bool) async {
+    /// Works out `regionalPreviews` for CoreScope, using the channel conversation's observer rule.
+    func loadRegionalPreviews(region: String?, openChannelID: String? = nil, listVisible: Bool = true,
+                              isInRegion: @escaping (String) -> Bool) {
+        guard listVisible, isChannelListVisible else {
+            stopRegionalPreviewRefresh()
+            return
+        }
         guard let apiClient, let region, apiClient.capabilities.contains(.serverChannels),
               !(apiClient is BeaconBackend) else {
-            regionalPreviews = [:]
-            regionalPreviewActivity = [:]
-            regionalPreviewScope = nil
+            resetRegionalPreviews()
             return
         }
         let scope = "\(apiClient.sourceSession.id)|\(region)"
         if scope != regionalPreviewScope {
-            regionalPreviews = [:]
-            regionalPreviewActivity = [:]
+            resetRegionalPreviews()
             regionalPreviewScope = scope
         }
-        let stale = channels.filter { regionalPreviewActivity[$0.hash] != $0.lastActivity }
-        guard !stale.isEmpty else { return }
+        openPreviewChannelID = openChannelID
+        previewObserverFilter = isInRegion
+        previewFailures.removeAll()
+        startRegionalPreviewRefresh(using: apiClient, region: region)
+    }
 
-        // A few at a time, so a long channel list doesn't open dozens of requests at once.
-        var fetched: [(channel: MeshChannel, messages: [ChannelMessage])] = []
-        for batch in stride(from: 0, to: stale.count, by: 6).map({ Array(stale[$0..<min($0 + 6, stale.count)]) }) {
+    func stopRegionalPreviewRefresh() {
+        previewTask?.cancel()
+        previewWake?.cancel()
+        previewTask = nil
+        previewWake = nil
+        previewObserverFilter = nil
+        previewGeneration = UUID()
+    }
+
+    private func resetRegionalPreviews() {
+        stopRegionalPreviewRefresh()
+        regionalPreviewScope = nil
+        regionalPreviews = [:]
+        storedPreviews = [:]
+        previewAttempts = [:]
+        previewFailures = [:]
+        restoredPreviews = false
+    }
+
+    private func startRegionalPreviewRefresh(using backend: any AnalyzerBackend, region: String) {
+        previewWake?.cancel()
+        previewWake = nil
+        guard previewTask == nil else { return }
+        let generation = previewGeneration
+        previewTask = Task { [weak self] in
+            await self?.refreshRegionalPreviews(using: backend, region: region, generation: generation)
+        }
+    }
+
+    private func refreshRegionalPreviews(using backend: any AnalyzerBackend, region: String, generation: UUID) async {
+        defer { if generation == previewGeneration { previewTask = nil } }
+        let cacheKey = "regional-channel-previews-v2|\(backend.cacheIdentifier)|\(region)"
+        if !restoredPreviews {
+            let cached: [String: StoredPreview]? = await previewCache.value(for: cacheKey, maximumAge: Self.previewLifetime)
+            guard !Task.isCancelled, generation == previewGeneration, backend.sourceSession.isCurrent else { return }
+            storedPreviews = (cached ?? [:]).filter { isFreshPreview($0.value, at: previewNow()) }
+            previewAttempts.merge(storedPreviews.mapValues(\.requestedAt), uniquingKeysWith: max)
+            regionalPreviews = storedPreviews.mapValues(\.preview)
+            restoredPreviews = true
+        }
+
+        while !Task.isCancelled, generation == previewGeneration, backend.sourceSession.isCurrent {
+            guard let isInRegion = previewObserverFilter else { return }
+            let now = previewNow()
+            let fresh = storedPreviews.filter { isFreshPreview($0.value, at: now) }
+            if fresh.count != storedPreviews.count {
+                storedPreviews = fresh
+                regionalPreviews = fresh.mapValues(\.preview)
+            }
+
+            let stale = channels.filter {
+                $0.id != openPreviewChannelID &&
+                    storedPreviews[$0.hash]?.activity != $0.lastActivity && previewFailures[$0.hash] != $0.lastActivity
+            }
+            let due = stale.filter { channel in
+                previewAttempts[channel.hash].map { now.timeIntervalSince($0) >= Self.previewCooldown } ?? true
+            }
+            let batch = Array(due.prefix(6))
+            guard !batch.isEmpty else {
+                if let next = stale.compactMap({ previewAttempts[$0.hash] }).min() {
+                    let delay = max(0, next.addingTimeInterval(Self.previewCooldown).timeIntervalSince(now))
+                    previewWake = Task { [weak self, previewSleep] in
+                        do { try await previewSleep(delay) } catch { return }
+                        guard !Task.isCancelled, let self, self.previewGeneration == generation else { return }
+                        self.startRegionalPreviewRefresh(using: backend, region: region)
+                    }
+                }
+                return
+            }
+
+            for channel in batch { previewAttempts[channel.hash] = now }
+            let fetch = fetchPreviewMessages
             let results = await withTaskGroup(of: (MeshChannel, [ChannelMessage]?).self) { group in
                 for channel in batch {
                     group.addTask {
-                        let response = try? await apiClient.recentChannelMessages(id: channel.requestIdentifier, limit: 100)
-                        return (channel, response?.messages)
+                        (channel, try? await fetch(backend, channel.requestIdentifier))
                     }
                 }
                 var results: [(MeshChannel, [ChannelMessage]?)] = []
                 for await result in group { results.append(result) }
                 return results
             }
-            guard !Task.isCancelled, apiClient.sourceSession.isCurrent, regionalPreviewScope == scope else { return }
-            fetched += results.compactMap { channel, messages in messages.map { (channel, $0) } }
+            guard !Task.isCancelled, generation == previewGeneration, backend.sourceSession.isCurrent else { return }
+            var updated = false
+            for (channel, messages) in results {
+                guard let messages else {
+                    previewFailures[channel.hash] = channel.lastActivity
+                    continue
+                }
+                let latest = messages.filter { $0.observers.contains(where: isInRegion) }.max { $0.timestamp < $1.timestamp }
+                storedPreviews[channel.hash] = StoredPreview(
+                    activity: channel.lastActivity, requestedAt: now,
+                    preview: RegionalPreview(text: latest?.text, sender: latest?.sender, timestamp: latest?.timestamp)
+                )
+                updated = true
+            }
+            if updated {
+                regionalPreviews = storedPreviews.mapValues(\.preview)
+                await previewCache.store(storedPreviews, for: cacheKey)
+            }
         }
+    }
 
-        var previews = regionalPreviews
-        for (channel, messages) in fetched {
-            let latest = messages
-                .filter { $0.observers.contains(where: isInRegion) }
-                .max { $0.timestamp < $1.timestamp }
-            previews[channel.hash] = RegionalPreview(text: latest?.text, sender: latest?.sender, timestamp: latest?.timestamp)
-            regionalPreviewActivity[channel.hash] = channel.lastActivity
-        }
-        regionalPreviews = previews
+    private func isFreshPreview(_ preview: StoredPreview, at now: Date) -> Bool {
+        (0...Self.previewLifetime).contains(now.timeIntervalSince(preview.requestedAt))
     }
 
     static func preload(settings: AnalyzerSettings, region: String?) async {
@@ -142,38 +273,49 @@ final class ChannelsViewModel {
         _ = try? await ChannelListCache.shared.load(for: key, using: apiClient)
     }
 
-    func loadMessages(channel: MeshChannel, forceRefresh: Bool = false) async {
-        await loadMessages(channel: channel, forceRefresh: forceRefresh, allowsRecovery: true)
+    func loadMessages(channel: MeshChannel, forceRefresh: Bool = false, live: Bool = false) async {
+        await loadMessages(channel: channel, forceRefresh: forceRefresh, live: live, allowsRecovery: true)
     }
 
     private func loadMessages(
         channel: MeshChannel,
         forceRefresh: Bool,
+        live: Bool,
         allowsRecovery: Bool
     ) async {
         let hash = channel.id
         let requestIdentifier = channel.requestIdentifier
         guard let apiClient else { return }
         guard supports(.serverChannels, using: apiClient) else { return }
+        if live && (isLoadingConversation || isLoadingOlderMessages ||
+                    (!(apiClient is BeaconBackend) && (loadedMessageHash != hash || lastUpdatedAt == nil))) { return }
         if loadedMessageHash != hash {
             messages = []
             hasOlderMessages = false
             loadedMessageHash = hash
+            lastUpdatedAt = nil
         }
         isLoading = messages.isEmpty
-        defer { if apiClient.sourceSession.isCurrent { isLoading = false } }
+        isLoadingConversation = true
+        defer {
+            if apiClient.sourceSession.isCurrent {
+                isLoading = false
+                isLoadingConversation = false
+            }
+        }
         do {
             let key = ChannelMessagesCache.Key(
                 source: apiClient.cacheIdentifier,
                 sessionID: apiClient.sourceSession.id,
-                hash: hash,
+                hash: apiClient is BeaconBackend ? hash : requestIdentifier,
                 requestIdentifier: requestIdentifier
             )
-            let response = try await ChannelMessagesCache.shared.load(
-                for: key,
-                using: apiClient,
-                forceRefresh: forceRefresh
-            )
+            let response: ChannelMessagesResponse
+            if live, !(apiClient is BeaconBackend), loadedMessageHash == hash, lastUpdatedAt != nil {
+                response = try await apiClient.recentChannelMessages(id: requestIdentifier, limit: 50)
+            } else {
+                response = try await ChannelMessagesCache.shared.load(for: key, using: apiClient, forceRefresh: forceRefresh)
+            }
             guard apiClient.sourceSession.isCurrent, !Task.isCancelled,
                   configuredSourceIdentifier == apiClient.cacheIdentifier,
                   loadedMessageHash == hash else { return }
@@ -209,7 +351,7 @@ final class ChannelsViewModel {
                     try apiClient.sourceSession.check()
                     if let replacement = channel.beaconReplacement(in: candidates), replacement.id != channel.id {
                         recoveredChannel = replacement
-                        await loadMessages(channel: replacement, forceRefresh: true, allowsRecovery: false)
+                        await loadMessages(channel: replacement, forceRefresh: true, live: false, allowsRecovery: false)
                         return
                     }
                 } catch {
@@ -225,7 +367,7 @@ final class ChannelsViewModel {
 
     func loadOlderMessages(channel: MeshChannel) async {
         let hash = channel.id
-        guard let apiClient, hasOlderMessages, !isLoadingOlderMessages else { return }
+        guard let apiClient, hasOlderMessages, !isLoadingOlderMessages, !isLoadingConversation else { return }
         guard supports(.serverChannels, using: apiClient) else { return }
         isLoadingOlderMessages = true
         defer { if apiClient.sourceSession.isCurrent { isLoadingOlderMessages = false } }
@@ -297,7 +439,7 @@ final class ChannelsViewModel {
         monitorStore: ChannelMonitorStore,
         forceRefresh: Bool = false
     ) async {
-        guard let apiClient, !channels.isEmpty else { return }
+        guard isChannelListVisible, let apiClient, !channels.isEmpty else { return }
         guard apiClient.capabilities.contains(.channelDecryptOnPhone) else { return }
 
         do {
@@ -437,5 +579,56 @@ private struct GroupPayload: Decodable {
         } else {
             channelHash = nil
         }
+    }
+}
+
+/// Debounces channel traffic and keeps a trailing refresh pending while the list is hidden.
+struct ChannelListLiveRefresh {
+    private var latestTraffic: Date?
+    private var lastReload: Date?
+    private var blockedUntil: Date?
+    private(set) var visible = false
+
+    mutating func setVisible(_ visible: Bool) { self.visible = visible }
+    mutating func receive(at now: Date) { latestTraffic = now }
+
+    mutating func setPresentation(sidebarAppeared: Bool, regularWidth: Bool, detailAppeared: Bool, tabActive: Bool = true) {
+        setVisible(tabActive && sidebarAppeared && (regularWidth || !detailAppeared))
+    }
+
+    mutating func deferUntil(_ deadline: Date) {
+        blockedUntil = deadline
+        lastReload = nil
+        if latestTraffic == nil { latestTraffic = deadline.addingTimeInterval(-1) }
+    }
+
+
+    var deadline: Date? {
+        guard visible, let latestTraffic else { return nil }
+        let quiet = latestTraffic.addingTimeInterval(1)
+        let localDeadline = lastReload.map { max(quiet, $0.addingTimeInterval(15)) } ?? quiet
+        return max(localDeadline, blockedUntil ?? localDeadline)
+    }
+
+    mutating func begin(at now: Date) -> Bool {
+        guard let deadline, now >= deadline else { return false }
+        latestTraffic = nil
+        blockedUntil = nil
+        lastReload = now
+        return true
+    }
+}
+
+/// An observation can arrive seconds after the same packet was first heard.
+struct ChannelPacketHistory {
+    private var hashes: [String] = []
+    private var seen: Set<String> = []
+
+    mutating func insert(_ hash: String?) -> Bool {
+        guard let hash, !hash.isEmpty else { return true }
+        guard seen.insert(hash).inserted else { return false }
+        hashes.append(hash)
+        if hashes.count > 200 { seen.remove(hashes.removeFirst()) }
+        return true
     }
 }

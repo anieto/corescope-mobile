@@ -7,7 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		D05C0BE10000000000000001 /* texas-boundary.json in Resources */ = {isa = PBXBuildFile; fileRef = D05C0BE10000000000000002 /* texas-boundary.json */; };
 		01D4A148FE7AC5A25B15E907 /* PacketDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5A6EF6652A955D16C20CA75 /* PacketDetail.swift */; };
 		03072D44FFB2413A87EE4942 /* PortableCoverageResultTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75320033F9BE4B5AAD348F51 /* PortableCoverageResultTests.swift */; };
 		036ACF59063991FAB8B4D9A0 /* URLPathEncodingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B302D4D26193BFC6975CDF82 /* URLPathEncodingTests.swift */; };
@@ -246,6 +245,15 @@
 		A1C0DE5A01000000000000D2 /* AdaptiveChoicePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE5A01000000000000D1 /* AdaptiveChoicePicker.swift */; };
 		A1C0DE5B01000000000000E2 /* glossary.pt-BR.json in Resources */ = {isa = PBXBuildFile; fileRef = A1C0DE5B01000000000000E1 /* glossary.pt-BR.json */; };
 		A1C0DE5B01000000000000E4 /* whats-new.pt-BR.json in Resources */ = {isa = PBXBuildFile; fileRef = A1C0DE5B01000000000000E3 /* whats-new.pt-BR.json */; };
+		A1C0DEAA0000000000000002 /* shared/widget/MyNodesWidgetCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DEAA0000000000000001 /* shared/widget/MyNodesWidgetCatalog.swift */; };
+		A1C0DEAA0000000000000003 /* shared/widget/MyNodesWidgetCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DEAA0000000000000001 /* shared/widget/MyNodesWidgetCatalog.swift */; };
+		A1C0DEAA0000000000000004 /* AppFont.swift in Sources */ = {isa = PBXBuildFile; fileRef = E583994A85C1799754185206 /* AppFont.swift */; };
+		A1C0DEAA0000000000000005 /* MonaspaceNeon-Regular.otf in Resources */ = {isa = PBXBuildFile; fileRef = 3F21B6371EF991370D1D03DF /* MonaspaceNeon-Regular.otf */; };
+		A1C0DEAA0000000000000006 /* MonaspaceNeon-SemiBold.otf in Resources */ = {isa = PBXBuildFile; fileRef = 13D380B1339F9747DE599399 /* MonaspaceNeon-SemiBold.otf */; };
+		A1C0DEAA0000000000000007 /* Monaspace-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = CCC3EF3BCC40156BFEC23CAA /* Monaspace-OFL.txt */; };
+		A1C0DEAA0000000000000009 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A1C0DEAA000000000000000A /* PrivacyInfo.xcprivacy */; };
+		A1C0DEAA000000000000000B /* MeshBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31DFA801308F9D3400B8C681 /* MeshBackground.swift */; };
+		A1C0DEAA000000000000000C /* AppearanceSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78E6E9CACE3528A4828C2A2D /* AppearanceSettings.swift */; };
 		A3B4C5D6E7F8A9B0C1D2E3F4 /* PortableContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4C5D6E7F8A9B0C1D2E3F4A5 /* PortableContractTests.swift */; };
 		A742196194F327F868B0E61C /* AirportCoordinatesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9E15F4B47442CF9835AEE3F /* AirportCoordinatesTests.swift */; };
 		A87541B8BA5D958D2EC28C3C /* AirportCoordinates.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71D44F141D6D7A6202DA9B66 /* AirportCoordinates.swift */; };
@@ -265,10 +273,12 @@
 		C9442265B47B2D20E681223B /* AnalyzerSourceLogoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87221E748C0B435ADB9F016B /* AnalyzerSourceLogoTests.swift */; };
 		CBC1D2786C274488BFF1D4B8 /* StudyDraftStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBD22701CFCB401CB7EBD9F9 /* StudyDraftStoreTests.swift */; };
 		CDD33EDE829972045967CA5C /* NodeCheckScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4870DE8A0F792B95F998D889 /* NodeCheckScreen.swift */; };
+		D05C0BE10000000000000001 /* shared/analyzer-sources/texas-boundary.json in Resources */ = {isa = PBXBuildFile; fileRef = D05C0BE10000000000000002 /* shared/analyzer-sources/texas-boundary.json */; };
 		D0703CF5F57B875F611F2ADD /* PacketDetailScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD5219A5DB2C5DFB2F49A982 /* PacketDetailScreen.swift */; };
 		D10FFE35F47798056E28EB1C /* DataLoadStatusView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29E28B950F28EA62CB22D383 /* DataLoadStatusView.swift */; };
 		D5F127286F43177CB8B17400 /* SignalQualityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4803E09AA9A3CD1D7EF773B /* SignalQualityTests.swift */; };
 		D79DF7E587202E277463644A /* AnalyzerSourcePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BA4982D8889A079D6CEBCB9 /* AnalyzerSourcePicker.swift */; };
+		D79F9CE0955F4B2FAF7ECA9A /* MyNodesPrototype.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 9E01A8063F9F595EE12BD051 /* MyNodesPrototype.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		D86C8FE8DEB5CE51B1FFC834 /* CoreScopeViewerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AD4E0C32DC0423479F83C43 /* CoreScopeViewerApp.swift */; };
 		DA62BCB6C18DFED45D3A8A68 /* SavedPlansPackageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26F53FC96C7EEBF97039323C /* SavedPlansPackageTests.swift */; };
 		DAAB4861A12F70E15A9DBA56 /* PacketFeedCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB52868AE176502884D9781C /* PacketFeedCache.swift */; };
@@ -279,6 +289,7 @@
 		DD6C9F810E54AD2B21E18201 /* AnalyzerSourceLogo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32A0B4E835C764626FE71370 /* AnalyzerSourceLogo.swift */; };
 		DE7EBA2547154396308F7F57 /* ChannelsListScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4C7F345F00561DDBC5C46D1 /* ChannelsListScreen.swift */; };
 		E1A2B3C4D5E6F7A8B9C0D1E2 /* PortableInputFingerprint.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2A3B4C5D6E7F8A9B0C1D2E3 /* PortableInputFingerprint.swift */; };
+		E3012C128B6FEAFAF7062223 /* MyNodesPrototype.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E4B452149BEAF7E22ED8F50 /* MyNodesPrototype.swift */; };
 		E7F8A9B0C1D2E3F4A5B6C7D8 /* SavedPlansV3Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8A9B0C1D2E3F4A5B6C7D8E9 /* SavedPlansV3Tests.swift */; };
 		EACC350C9F65CBA27A0B4D24 /* Channel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33B9A5F539B49B860F434D81 /* Channel.swift */; };
 		EF6E45CEC2D585AC27B07648 /* MonitoredChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DDB2DCCCDD470E5A169EBA3 /* MonitoredChannel.swift */; };
@@ -286,19 +297,10 @@
 		F18120000000000000000004 /* shared/rf-engine/licenses/kp1812.txt in Resources */ = {isa = PBXBuildFile; fileRef = F18120000000000000000005 /* shared/rf-engine/licenses/kp1812.txt */; };
 		F2137327FBC92FE87A764EE0 /* RegionFilterStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FB247C32E6BA4792D18D413 /* RegionFilterStore.swift */; };
 		F7AAC2A15896BF2122A20C22 /* SettingsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95B46AA4A5FB82FC08E16B31 /* SettingsScreen.swift */; };
+		F7E213000000000000000002 /* NodeScopeUserAgent.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7E213000000000000000001 /* NodeScopeUserAgent.swift */; };
+		F7E213000000000000000003 /* NodeScopeUserAgent.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7E213000000000000000001 /* NodeScopeUserAgent.swift */; };
 		F82F20C851C52EAC49BC3931 /* ChannelMonitorStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F93FC8366CD37CCF8C3B02C /* ChannelMonitorStore.swift */; };
 		F880AFD88BBD5C97812E65C7 /* Packet.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA006DDF6B3AF7AC55C16467 /* Packet.swift */; };
-		E3012C128B6FEAFAF7062223 /* MyNodesPrototype.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E4B452149BEAF7E22ED8F50 /* MyNodesPrototype.swift */; };
-		D79F9CE0955F4B2FAF7ECA9A /* MyNodesPrototype.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 9E01A8063F9F595EE12BD051 /* MyNodesPrototype.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		A1C0DEAA0000000000000002 /* MyNodesWidgetCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DEAA0000000000000001; };
-		A1C0DEAA0000000000000003 /* MyNodesWidgetCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DEAA0000000000000001; };
-		A1C0DEAA0000000000000004 /* AppFont.swift in Sources */ = {isa = PBXBuildFile; fileRef = E583994A85C1799754185206; };
-		A1C0DEAA0000000000000005 /* MonaspaceNeon-Regular.otf in Resources */ = {isa = PBXBuildFile; fileRef = 3F21B6371EF991370D1D03DF; };
-		A1C0DEAA0000000000000006 /* MonaspaceNeon-SemiBold.otf in Resources */ = {isa = PBXBuildFile; fileRef = 13D380B1339F9747DE599399; };
-		A1C0DEAA0000000000000007 /* Monaspace-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = CCC3EF3BCC40156BFEC23CAA; };
-		A1C0DEAA0000000000000009 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A1C0DEAA000000000000000A /* PrivacyInfo.xcprivacy */; };
-		A1C0DEAA000000000000000B /* MeshBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31DFA801308F9D3400B8C681 /* MeshBackground.swift */; };
-		A1C0DEAA000000000000000C /* AppearanceSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78E6E9CACE3528A4828C2A2D /* AppearanceSettings.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -333,7 +335,6 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		D05C0BE10000000000000002 /* texas-boundary.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "shared/analyzer-sources/texas-boundary.json"; sourceTree = SOURCE_ROOT; };
 		018110344B462D94B123F8F3 /* MonaspaceNeon-Bold.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "MonaspaceNeon-Bold.otf"; sourceTree = "<group>"; };
 		0195932AD8CB6FB9E0F2AB1D /* SavedPlansImportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedPlansImportTests.swift; sourceTree = "<group>"; };
 		13D380B1339F9747DE599399 /* MonaspaceNeon-SemiBold.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "MonaspaceNeon-SemiBold.otf"; sourceTree = "<group>"; };
@@ -352,6 +353,7 @@
 		2CE357DF8B6328C61A2E23E4 /* NodeDetailScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NodeDetailScreen.swift; sourceTree = "<group>"; };
 		2E1E309A8A435B7E5A61ADE9 /* MapLocationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapLocationManager.swift; sourceTree = "<group>"; };
 		2E2EC00A7A3C4F94ADBB0C1F /* PortableCoverageResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortableCoverageResult.swift; sourceTree = "<group>"; };
+		2E4B452149BEAF7E22ED8F50 /* MyNodesPrototype.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyNodesPrototype.swift; sourceTree = "<group>"; };
 		2FB247C32E6BA4792D18D413 /* RegionFilterStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RegionFilterStore.swift; sourceTree = "<group>"; };
 		31084970307FC645007F4778 /* BeaconObserverAnalyticsReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeaconObserverAnalyticsReader.swift; sourceTree = "<group>"; };
 		31084972307FC947007F4778 /* BeaconChannelReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeaconChannelReader.swift; sourceTree = "<group>"; };
@@ -571,6 +573,7 @@
 		9015F94DEA99D9D7D3D862F9 /* ChannelListCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChannelListCache.swift; sourceTree = "<group>"; };
 		95B46AA4A5FB82FC08E16B31 /* SettingsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsScreen.swift; sourceTree = "<group>"; };
 		97E7E9BED57E2FAB3A1D0FBE /* NodeCheckLiveTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NodeCheckLiveTest.swift; sourceTree = "<group>"; };
+		9E01A8063F9F595EE12BD051 /* MyNodesPrototype.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = MyNodesPrototype.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		9F93FC8366CD37CCF8C3B02C /* ChannelMonitorStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChannelMonitorStore.swift; sourceTree = "<group>"; };
 		A1C0DE5701000000000000A1 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		A1C0DE5701000000000000A3 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
@@ -580,6 +583,8 @@
 		A1C0DE5A01000000000000D1 /* AdaptiveChoicePicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdaptiveChoicePicker.swift; sourceTree = "<group>"; };
 		A1C0DE5B01000000000000E1 /* glossary.pt-BR.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "glossary.pt-BR.json"; sourceTree = "<group>"; };
 		A1C0DE5B01000000000000E3 /* whats-new.pt-BR.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "whats-new.pt-BR.json"; sourceTree = "<group>"; };
+		A1C0DEAA0000000000000001 /* shared/widget/MyNodesWidgetCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = shared/widget/MyNodesWidgetCatalog.swift; sourceTree = SOURCE_ROOT; };
+		A1C0DEAA000000000000000A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		A62096554B0D06BB184965F9 /* LiveFeedService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveFeedService.swift; sourceTree = "<group>"; };
 		A9AFF0E38F9E8C2C60829E93 /* OnboardingScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingScreen.swift; sourceTree = "<group>"; };
 		AB52868AE176502884D9781C /* PacketFeedCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PacketFeedCache.swift; sourceTree = "<group>"; };
@@ -599,6 +604,7 @@
 		C779CBD001144856373F59F6 /* us-sources.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "us-sources.json"; sourceTree = "<group>"; };
 		CCC3EF3BCC40156BFEC23CAA /* Monaspace-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Monaspace-OFL.txt"; sourceTree = "<group>"; };
 		CD5219A5DB2C5DFB2F49A982 /* PacketDetailScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PacketDetailScreen.swift; sourceTree = "<group>"; };
+		D05C0BE10000000000000002 /* shared/analyzer-sources/texas-boundary.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "shared/analyzer-sources/texas-boundary.json"; sourceTree = SOURCE_ROOT; };
 		D1D39F7A4A3E8AEBEC9285BD /* Glossary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Glossary.swift; sourceTree = "<group>"; };
 		D2E3F4A5B6C7D8E9F0A1B2C3 /* StudyPlanLibraryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudyPlanLibraryTests.swift; sourceTree = "<group>"; };
 		D4C7F345F00561DDBC5C46D1 /* ChannelsListScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChannelsListScreen.swift; sourceTree = "<group>"; };
@@ -615,14 +621,11 @@
 		F18120000000000000000005 /* shared/rf-engine/licenses/kp1812.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "shared/rf-engine/licenses/kp1812.txt"; sourceTree = SOURCE_ROOT; };
 		F2A3B4C5D6E7F8A9B0C1D2E3 /* PortableInputFingerprint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortableInputFingerprint.swift; sourceTree = "<group>"; };
 		F4803E09AA9A3CD1D7EF773B /* SignalQualityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignalQualityTests.swift; sourceTree = "<group>"; };
+		F7E213000000000000000001 /* NodeScopeUserAgent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NodeScopeUserAgent.swift; sourceTree = "<group>"; };
 		F8A9B0C1D2E3F4A5B6C7D8E9 /* SavedPlansV3Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedPlansV3Tests.swift; sourceTree = "<group>"; };
 		FBD22701CFCB401CB7EBD9F9 /* StudyDraftStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudyDraftStoreTests.swift; sourceTree = "<group>"; };
 		FEE734231B3A2D9FDE62ADB6 /* MapViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapViewModel.swift; sourceTree = "<group>"; };
 		FF13FD215F4B08F58FE9D5B0 /* LearnButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LearnButton.swift; sourceTree = "<group>"; };
-		2E4B452149BEAF7E22ED8F50 /* MyNodesPrototype.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyNodesPrototype.swift; sourceTree = "<group>"; };
-		9E01A8063F9F595EE12BD051 /* MyNodesPrototype.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = MyNodesPrototype.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		A1C0DEAA0000000000000001 /* MyNodesWidgetCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = shared/widget/MyNodesWidgetCatalog.swift; sourceTree = SOURCE_ROOT; };
-		A1C0DEAA000000000000000A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -918,7 +921,7 @@
 			isa = PBXGroup;
 			children = (
 				31E24AAC307DB13E00C096A7 /* sources-v2.json */,
-				D05C0BE10000000000000002 /* texas-boundary.json */,
+				D05C0BE10000000000000002 /* shared/analyzer-sources/texas-boundary.json */,
 				6EDB07FE4BF732F4BA52606B /* Assets.xcassets */,
 				56D774144710835E31B1A30E /* iata-airports.csv */,
 				C779CBD001144856373F59F6 /* us-sources.json */,
@@ -962,6 +965,16 @@
 				31DC215A3064091D00F0E9C5 /* SupportDevelopmentScreen.swift */,
 			);
 			path = Settings;
+			sourceTree = "<group>";
+		};
+		BBDBFB453CFB3A30E1C603F3 /* MyNodesPrototype */ = {
+			isa = PBXGroup;
+			children = (
+				A1C0DEAA0000000000000001 /* shared/widget/MyNodesWidgetCatalog.swift */,
+				2E4B452149BEAF7E22ED8F50 /* MyNodesPrototype.swift */,
+				A1C0DEAA000000000000000A /* PrivacyInfo.xcprivacy */,
+			);
+			path = MyNodesPrototype;
 			sourceTree = "<group>";
 		};
 		C4CDB038930790E265B0CF22 /* Shared */ = {
@@ -1043,6 +1056,7 @@
 				71D44F141D6D7A6202DA9B66 /* AirportCoordinates.swift */,
 				E4ABA4E1CD390396A7DC9A33 /* AnalyzerSourceRegistry.swift */,
 				156F101DF4008880E14D2E48 /* APIClient.swift */,
+				F7E213000000000000000001 /* NodeScopeUserAgent.swift */,
 				9015F94DEA99D9D7D3D862F9 /* ChannelListCache.swift */,
 				80B09AB0177A96E48CCDEC88 /* ChannelMessagesCache.swift */,
 				9F93FC8366CD37CCF8C3B02C /* ChannelMonitorStore.swift */,
@@ -1131,16 +1145,6 @@
 			path = CoreScopeViewerTests;
 			sourceTree = "<group>";
 		};
-		BBDBFB453CFB3A30E1C603F3 /* MyNodesPrototype */ = {
-			isa = PBXGroup;
-			children = (
-				A1C0DEAA0000000000000001 /* MyNodesWidgetCatalog.swift */,
-				2E4B452149BEAF7E22ED8F50 /* MyNodesPrototype.swift */,
-				A1C0DEAA000000000000000A /* PrivacyInfo.xcprivacy */,
-			);
-			path = MyNodesPrototype;
-			sourceTree = "<group>";
-		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -1165,24 +1169,6 @@
 			productReference = 6CC49543CC83FFA8F008F3A0 /* NodeScope.app */;
 			productType = "com.apple.product-type.application";
 		};
-		5C75D56D7971E1C9412A462E /* CoreScopeViewerTests */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = 8EE28A8F798CDDC505BDFED0 /* Build configuration list for PBXNativeTarget "CoreScopeViewerTests" */;
-			buildPhases = (
-				15656C5C836C12F423A5B7C6 /* Sources */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-				7A80E8BAACB0541CF92EE4E5 /* PBXTargetDependency */,
-			);
-			name = CoreScopeViewerTests;
-			packageProductDependencies = (
-			);
-			productName = CoreScopeViewerTests;
-			productReference = 8464149BFBEDBC4B0BB32E42 /* CoreScopeViewerTests.xctest */;
-			productType = "com.apple.product-type.bundle.unit-test";
-		};
 		232825CD6C0D8F630AEE33B0 /* MyNodesPrototype */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = F540D43C19F18D17FCAB8A3C /* Build configuration list for PBXNativeTarget "MyNodesPrototype" */;
@@ -1200,6 +1186,24 @@
 			productName = MyNodesPrototype;
 			productReference = 9E01A8063F9F595EE12BD051 /* MyNodesPrototype.appex */;
 			productType = "com.apple.product-type.app-extension";
+		};
+		5C75D56D7971E1C9412A462E /* CoreScopeViewerTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8EE28A8F798CDDC505BDFED0 /* Build configuration list for PBXNativeTarget "CoreScopeViewerTests" */;
+			buildPhases = (
+				15656C5C836C12F423A5B7C6 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7A80E8BAACB0541CF92EE4E5 /* PBXTargetDependency */,
+			);
+			name = CoreScopeViewerTests;
+			packageProductDependencies = (
+			);
+			productName = CoreScopeViewerTests;
+			productReference = 8464149BFBEDBC4B0BB32E42 /* CoreScopeViewerTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
 		};
 /* End PBXNativeTarget section */
 
@@ -1240,13 +1244,24 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		A1C0DEAA0000000000000008 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1C0DEAA0000000000000005 /* MonaspaceNeon-Regular.otf in Resources */,
+				A1C0DEAA0000000000000006 /* MonaspaceNeon-SemiBold.otf in Resources */,
+				A1C0DEAA0000000000000007 /* Monaspace-OFL.txt in Resources */,
+				A1C0DEAA0000000000000009 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		D179B11939AA855C7B6FC9F9 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				F18120000000000000000004 /* shared/rf-engine/licenses/kp1812.txt in Resources */,
 				31E24AAD307DB13E00C096A7 /* sources-v2.json in Resources */,
-				D05C0BE10000000000000001 /* texas-boundary.json in Resources */,
+				D05C0BE10000000000000001 /* shared/analyzer-sources/texas-boundary.json in Resources */,
 				2C1CCC5A4340804F13F8D110 /* Assets.xcassets in Resources */,
 				5141EA96414E3418A01575B2 /* PrivacyInfo.xcprivacy in Resources */,
 				7A58A4866E9870D60395F551 /* iata-airports.csv in Resources */,
@@ -1264,17 +1279,6 @@
 				A1C0DE5901000000000000C4 /* whats-new.es.json in Resources */,
 				A1C0DE5701000000000000A2 /* Localizable.xcstrings in Resources */,
 				A1C0DE5701000000000000A4 /* InfoPlist.xcstrings in Resources */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		A1C0DEAA0000000000000008 /* Resources */ = {
-			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				A1C0DEAA0000000000000005 /* MonaspaceNeon-Regular.otf in Resources */,
-				A1C0DEAA0000000000000006 /* MonaspaceNeon-SemiBold.otf in Resources */,
-				A1C0DEAA0000000000000007 /* Monaspace-OFL.txt in Resources */,
-				A1C0DEAA0000000000000009 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1369,6 +1373,7 @@
 				31DFA7FC308EA25500B8C681 /* LinkProfileScreen.swift in Sources */,
 				311510A23083DC7100199D51 /* MyNodesSignal.swift in Sources */,
 				67B0687608CD2E73C4D606AE /* APIClient.swift in Sources */,
+				F7E213000000000000000002 /* NodeScopeUserAgent.swift in Sources */,
 				991103E1F7308562934622AD /* AboutScreen.swift in Sources */,
 				5D1CF26F5BFB0EA0CEB372DF /* GlossaryScreen.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0E1F2 /* WhatsNew.swift in Sources */,
@@ -1435,7 +1440,7 @@
 				31DFA802308F9D3400B8C681 /* MeshBackground.swift in Sources */,
 				31DFA7EB308E9F4E00B8C681 /* NodePlannerRFEngine.swift in Sources */,
 				31A2B0043070000100FBA3B4 /* RoutePicker.swift in Sources */,
-				A1C0DEAA0000000000000002 /* MyNodesWidgetCatalog.swift in Sources */,
+				A1C0DEAA0000000000000002 /* shared/widget/MyNodesWidgetCatalog.swift in Sources */,
 				DB9DEC9ABF59879D2D850970 /* AppFont.swift in Sources */,
 				DB9F44BFCC24A15FC2881340 /* LearnButton.swift in Sources */,
 				16CC334CE0E2AE894A6E2811 /* ChannelMessagesCache.swift in Sources */,
@@ -1560,11 +1565,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				A1C0DEAA0000000000000003 /* MyNodesWidgetCatalog.swift in Sources */,
+				A1C0DEAA0000000000000003 /* shared/widget/MyNodesWidgetCatalog.swift in Sources */,
 				A1C0DEAA0000000000000004 /* AppFont.swift in Sources */,
 				A1C0DEAA000000000000000B /* MeshBackground.swift in Sources */,
 				A1C0DEAA000000000000000C /* AppearanceSettings.swift in Sources */,
 				E3012C128B6FEAFAF7062223 /* MyNodesPrototype.swift in Sources */,
+				F7E213000000000000000003 /* NodeScopeUserAgent.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1591,7 +1597,7 @@
 				CODE_SIGN_ENTITLEMENTS = CoreScopeViewer/NodeScopeStaging.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = CW335GEDYX;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = CoreScopeViewer/Info.plist;
@@ -1640,6 +1646,30 @@
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/NodeScope.app/NodeScope";
+			};
+			name = Release;
+		};
+		488F1910FF0F6C049D4785E4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = MyNodesPrototype/MyNodesPrototype.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				DEVELOPMENT_TEAM = CW335GEDYX;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = MyNodesPrototype/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.btdev.nodescope.MyNodesPrototype;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
 		};
@@ -1795,7 +1825,7 @@
 				CODE_SIGN_ENTITLEMENTS = CoreScopeViewer/NodeScopeProduction.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = CW335GEDYX;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = CoreScopeViewer/Info.plist;
@@ -1827,39 +1857,15 @@
 			};
 			name = Release;
 		};
-		488F1910FF0F6C049D4785E4 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				APPLICATION_EXTENSION_API_ONLY = YES;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = CW335GEDYX;
-				GENERATE_INFOPLIST_FILE = YES;
-				CODE_SIGN_ENTITLEMENTS = MyNodesPrototype/MyNodesPrototype.entitlements;
-				INFOPLIST_FILE = MyNodesPrototype/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@executable_path/../../Frameworks",
-				);
-				MARKETING_VERSION = 1.0.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.btdev.nodescope.MyNodesPrototype;
-				SDKROOT = iphoneos;
-				SWIFT_VERSION = 6.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Release;
-		};
 		C61A0B492C9D1CE1E6ABEDB3 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = MyNodesPrototype/MyNodesPrototype.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = CW335GEDYX;
 				GENERATE_INFOPLIST_FILE = YES;
-				CODE_SIGN_ENTITLEMENTS = MyNodesPrototype/MyNodesPrototype.entitlements;
 				INFOPLIST_FILE = MyNodesPrototype/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = (

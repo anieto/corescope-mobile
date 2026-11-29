@@ -37,8 +37,27 @@ class KeyedLoader<K, T>(
     private val mutable = MutableStateFlow(Loaded<K, T>())
     val state: StateFlow<Loaded<K, T>> = mutable.asStateFlow()
     private var job: Job? = null
+    private var isLiveRefresh = false
 
-    fun load(key: K, force: Boolean = false) {
+    internal fun cancelLiveRefresh(key: K) {
+        val current = mutable.value
+        if (current.key != key || !current.loading || !isLiveRefresh) return
+        job?.cancel()
+        job = null
+        isLiveRefresh = false
+        mutable.value = current.copy(loading = false)
+    }
+
+    fun load(key: K, force: Boolean = false) = load(key, force, null, false)
+
+    /** Merges a response with the visible value, optionally retaining the full page's timestamp. */
+    internal fun refreshInPlace(key: K, keepCachedTimestamp: Boolean, update: suspend (T) -> T) {
+        val current = mutable.value
+        if (current.key != key || current.value == null || current.loading) return
+        load(key, true, update, keepCachedTimestamp)
+    }
+
+    private fun load(key: K, force: Boolean, update: (suspend (T) -> T)?, keepCachedTimestamp: Boolean) {
         val current = mutable.value
         val sameKey = current.key == key
         if (!force && sameKey && (current.loading ||
@@ -47,6 +66,7 @@ class KeyedLoader<K, T>(
         // continuously (Beacon especially), and cancelling each one meant none ever finished.
         if (force && sameKey && current.loading) return
         job?.cancel()
+        isLiveRefresh = keepCachedTimestamp
         var retained = if (sameKey) current else Loaded(key)
         mutable.value = retained.copy(loading = true, error = null, displayError = null)
         job = scope.launch {
@@ -58,9 +78,9 @@ class KeyedLoader<K, T>(
                 if (fresh) return@launch
             }
             try {
-                val value = fetch(key)
+                val value = if (update == null) fetch(key) else update(checkNotNull(retained.value))
                 currentCoroutineContext().ensureActive()
-                mutable.value = Loaded(key, value, updatedAt = clock())
+                mutable.value = Loaded(key, value, updatedAt = if (keepCachedTimestamp) retained.updatedAt else clock())
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

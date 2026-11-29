@@ -204,6 +204,14 @@ enum ChannelCrypto {
         return digest.prefix(16).map { String(format: "%02x", $0) }.joined()
     }
 
+    static func liveChannelHash(name: String, id: String, monitoredKeyHex: String? = nil) -> Int? {
+        if let monitoredKeyHex, let hash = channelHash(for: monitoredKeyHex) { return hash }
+        if name.hasPrefix("#") || name.caseInsensitiveCompare("Public") == .orderedSame {
+            return channelHash(for: derivedKeyHex(for: name))
+        }
+        return id.utf8.count == 2 ? Int(id, radix: 16) : nil
+    }
+
     static func channelHash(for keyHex: String) -> Int? {
         guard let key = Data(hexadecimalString: keyHex) else { return nil }
         let digest = SHA256.hash(data: key)

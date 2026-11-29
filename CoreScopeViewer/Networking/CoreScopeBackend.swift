@@ -143,7 +143,8 @@ struct CoreScopeBackend: AnalyzerBackend {
 
     func recentChannelMessages(id: String, limit: Int) async throws -> ChannelMessagesResponse {
         // Offset counts back from the newest message, so offset 0 is the latest page.
-        try await get(
+        try await CoreScopeChannelRequestGate.shared.reserve(source: cacheIdentifier, channel: id)
+        return try await get(
             "/api/channels/\(id.urlPathComponentEncoded)/messages",
             query: [
                 URLQueryItem(name: "limit", value: String(limit)),
@@ -153,7 +154,8 @@ struct CoreScopeBackend: AnalyzerBackend {
     }
 
     func channelMessages(id: String, offset: Int) async throws -> ChannelMessagesResponse {
-        try await get(
+        try await CoreScopeChannelRequestGate.shared.reserve(source: cacheIdentifier, channel: id)
+        return try await get(
             "/api/channels/\(id.urlPathComponentEncoded)/messages",
             query: [
                 URLQueryItem(name: "limit", value: "500"),
@@ -300,5 +302,21 @@ extension CoreScopeBackend {
     /// Supporting data is optional: a missing clock or health record leaves those findings out.
     private func optional<Value: Sendable>(_ load: @Sendable () async throws -> Value) async -> Value? {
         try? await load()
+    }
+}
+
+/// Keeps preview and conversation requests for one CoreScope channel at least one second apart.
+private actor CoreScopeChannelRequestGate {
+    static let shared = CoreScopeChannelRequestGate()
+    private let clock = ContinuousClock()
+    private var lastStart: [String: ContinuousClock.Instant] = [:]
+
+    func reserve(source: String, channel: String) async throws {
+        let key = "\(source)|\(channel)"
+        while let previous = lastStart[key], clock.now < previous.advanced(by: .seconds(1)) {
+            try await clock.sleep(until: previous.advanced(by: .seconds(1)))
+        }
+        try Task.checkCancellation()
+        lastStart[key] = clock.now
     }
 }

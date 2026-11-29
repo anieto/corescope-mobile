@@ -16,6 +16,7 @@ import okhttp3.Callback
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import org.nodescope.android.core.network.nodeScopeUserAgent
 import kotlin.coroutines.resumeWithException
 
 enum class CoverageTerrainDownloadState { INVALID_LIMITS, DOWNLOAD_LIMIT, CORRUPT, HTTP_STATUS }
@@ -57,13 +58,13 @@ object CoverageTerrainDownloader {
         if (idleTimeoutMillis !in 50..30_000 || attemptTimeoutMillis !in 50..120_000) {
             throw CoverageTerrainDownloadFailure(CoverageTerrainDownloadState.INVALID_LIMITS)
         }
-        val client = (transportClient?.newBuilder() ?: OkHttpClient.Builder()).proxy(Proxy.NO_PROXY)
+        val client = (transportClient?.newBuilder() ?: OkHttpClient.Builder().nodeScopeUserAgent()).proxy(Proxy.NO_PROXY)
             .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
             .connectTimeout(idleTimeoutMillis, TimeUnit.MILLISECONDS)
             .readTimeout(idleTimeoutMillis, TimeUnit.MILLISECONDS)
             .callTimeout(attemptTimeoutMillis, TimeUnit.MILLISECONDS).build()
         val call = client.newCall(Request.Builder().url(descriptor.url)
-            .header("Accept-Encoding", "identity").header("User-Agent", "NodeScope-Terrain/1")
+            .header("Accept-Encoding", "identity")
             .apply { descriptor.sourceETag?.let { header("If-Match", it) } }.build())
         // File I/O occurs in OkHttp's worker callback. Cancellation closes the active socket.
         val finished = CompletableDeferred<Unit>()
