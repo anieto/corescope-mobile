@@ -59,7 +59,7 @@ android {
         applicationId = appPackage
         minSdk = 26
         targetSdk = 36
-        versionCode = 35
+        versionCode = 37
         versionName = "1.0.0"
         buildConfigField("String", "CARTO_API_KEY", "\"" + cartoKey.replace("\\", "\\\\").replace("\"", "\\\"") + "\"")
         buildConfigField("boolean", "MAPS_CONFIGURED", cartoKey.isNotBlank().toString())
@@ -115,12 +115,6 @@ android {
     sourceSets["test"].java.srcDirs("../../shared/rf-engine/vendor/kp1812/commonTest/kotlin", "../../shared/rf-engine/src/commonTest/kotlin")
     sourceSets["test"].resources.srcDir("../../shared/fixtures")
 }
-androidComponents {
-    onVariants(selector().withBuildType("release")) { variant ->
-        variant.outputs.forEach { it.versionCode.set(36) }
-    }
-}
-
 tasks.matching { it.name == "bundleRelease" }.configureEach {
     doFirst {
         check(productionFirebase.size == 4 && productionFirebase.values.all { it.isNotBlank() }) {

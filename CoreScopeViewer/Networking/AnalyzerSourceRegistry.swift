@@ -265,7 +265,7 @@ final class AnalyzerSourceRegistry {
             request.setValue("application/vnd.github.raw+json", forHTTPHeaderField: "Accept")
             request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
             request.setValue("no-cache", forHTTPHeaderField: "Pragma")
-            request.setValue("NodeScope", forHTTPHeaderField: "User-Agent")
+            NodeScopeUserAgent.apply(to: &request)
             let (data, response) = try await session.data(for: request)
             guard let response = response as? HTTPURLResponse,
                   200..<300 ~= response.statusCode else {

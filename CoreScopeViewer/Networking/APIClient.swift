@@ -212,12 +212,14 @@ struct APIClient: Sendable {
         }
         guard let url = components.url else { throw APIError.invalidURL }
 
+        var request = URLRequest(url: url)
+        NodeScopeUserAgent.apply(to: &request)
         let data: Data
         let response: URLResponse
         if let requestAllowance {
-            (data, response) = try await requestAllowance.data(for: URLRequest(url: url), session: session)
+            (data, response) = try await requestAllowance.data(for: request, session: session)
         } else {
-            (data, response) = try await session.data(from: url)
+            (data, response) = try await session.data(for: request)
         }
         guard let http = response as? HTTPURLResponse else { throw APIError.invalidResponse }
         guard (200..<300).contains(http.statusCode) else { throw APIError.http(http.statusCode) }

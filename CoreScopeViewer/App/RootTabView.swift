@@ -72,7 +72,7 @@ struct RootTabView: View {
             }
 
             SwiftUI.Tab("Channels", systemImage: "bubble.left.and.bubble.right", value: Tab.channels) {
-                ChannelsListScreen(resetID: resetIDs[.channels] ?? UUID())
+                ChannelsListScreen(resetID: resetIDs[.channels] ?? UUID(), isTabActive: selectedTab == .channels)
             }
 
             SwiftUI.Tab("Observers", systemImage: "antenna.radiowaves.left.and.right", value: Tab.observers) {
@@ -178,6 +178,7 @@ struct RootTabView: View {
             resetAllTabs()
         }
         .task(id: "\(settings.sourceSession.id)|\(regionFilter.selectedRegion ?? "")") {
+            guard selectedTab != .channels else { return }
             await ChannelsViewModel.preload(settings: settings, region: regionFilter.selectedRegion)
         }
     }

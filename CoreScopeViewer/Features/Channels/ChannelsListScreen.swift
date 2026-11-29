@@ -2,7 +2,9 @@ import SwiftUI
 
 struct ChannelsListScreen: View {
     let resetID: UUID
+    var isTabActive = true
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(AnalyzerSettings.self) private var settings
     @Environment(FavoritesStore.self) private var favoritesStore
     @Environment(RegionFilterStore.self) private var regionFilter
@@ -16,7 +18,15 @@ struct ChannelsListScreen: View {
     @State private var preferredCompactColumn = NavigationSplitViewColumn.sidebar
     @State private var detailNavigationID = UUID()
     @State private var lastProcessedLiveEventID: Int?
-    @State private var liveRefreshTask: Task<Void, Never>?
+    @State private var liveRefresh = ChannelListLiveRefresh()
+    @State private var isLiveRefreshRunning = false
+    @State private var sidebarAppeared = false
+    @State private var livePacketHistory = ChannelPacketHistory()
+    @State private var presentedDetailID: MeshChannel.ID?
+    @State private var detailDisappeared = false
+    @State private var sidebarReappearedDuringDetail = false
+    @State private var requestedListScope: String?
+    @State private var observedSourceID: UUID?
     @State private var searchText = ""
     @State private var isSearchPresented = false
     @State private var isFiltersPresented = false
@@ -146,9 +156,34 @@ struct ChannelsListScreen: View {
                     )
                 }
             }
+            .onAppear {
+                sidebarAppeared = true
+                if detailDisappeared {
+                    presentedDetailID = nil
+                } else if presentedDetailID != nil {
+                    sidebarReappearedDuringDetail = true
+                }
+                updateSidebarVisibility()
+            }
+            .onDisappear {
+                sidebarAppeared = false
+                updateSidebarVisibility()
+            }
         } detail: {
             if let selectedChannel {
                 ChannelDetailScreen(channel: selectedChannel)
+                    .onAppear {
+                        presentedDetailID = selectedChannel.id
+                        detailDisappeared = false
+                        sidebarReappearedDuringDetail = false
+                        updateSidebarVisibility()
+                    }
+                    .onDisappear {
+                        guard presentedDetailID == selectedChannel.id else { return }
+                        detailDisappeared = true
+                        if sidebarReappearedDuringDetail || preferredCompactColumn == .sidebar { presentedDetailID = nil }
+                        updateSidebarVisibility()
+                    }
                     .id(selectedChannel.id)
             } else {
                 ContentUnavailableView(
@@ -161,21 +196,28 @@ struct ChannelsListScreen: View {
         }
         .onChange(of: resetID) {
             selectedChannelID = nil
+            presentedDetailID = nil
+            detailDisappeared = false
+            sidebarReappearedDuringDetail = false
             selectedChannelSnapshot = nil
             detailNavigationID = UUID()
             preferredCompactColumn = .sidebar
+            updateSidebarVisibility()
             isShowingAddChannel = false
             searchText = ""
             isSearchPresented = false
             isFiltersPresented = false
         }
-        .task(id: "\(settings.sourceSession.id)|\(regionFilter.selectedRegion ?? "")") {
+        .task(id: "\(listScope)|\(liveRefresh.visible)") {
+            guard liveRefresh.visible, requestedListScope != listScope else { return }
+            requestedListScope = listScope
             viewModel.configure(settings: settings)
             await viewModel.loadChannels(region: regionFilter.selectedRegion)
             updateVisibleChannels()
         }
         // Again on a region or source change, so previews follow the chosen region.
-        .task(id: "\(monitoredChannelIDs)#\(settings.sourceSession.id)#\(regionFilter.selectedRegion ?? "")") {
+        .task(id: "\(monitoredChannelIDs)#\(listScope)") {
+            guard liveRefresh.visible else { return }
             viewModel.configure(settings: settings)
             await viewModel.refreshMonitoredSummaries(
                 channels: monitorStore.channels,
@@ -185,6 +227,7 @@ struct ChannelsListScreen: View {
             updateVisibleChannels()
         }
         .refreshable {
+            guard liveRefresh.visible else { return }
             await viewModel.loadChannels(region: regionFilter.selectedRegion, forceRefresh: true)
             updateVisibleChannels()
         }
@@ -194,13 +237,27 @@ struct ChannelsListScreen: View {
         // Whenever the channels, region or observer regions change; only channels with new
         // messages are fetched again.
         .task(id: RegionalPreviewKey(
+            sourceID: settings.sourceSession.id,
             region: regionFilter.selectedRegion,
+            visible: liveRefresh.visible,
+            openChannelID: selectedChannelID,
             observersLoaded: observerRegionLookup.isLoaded,
             channels: viewModel.channels
         )) {
-            guard regionFilter.selectedRegion == nil || observerRegionLookup.isLoaded else { return }
-            await viewModel.loadRegionalPreviews(region: regionFilter.selectedRegion) { observer in
-                regionFilter.includes(observerRegionLookup.iataByName[observer])
+            guard liveRefresh.visible else {
+                viewModel.loadRegionalPreviews(region: nil, listVisible: false) { _ in false }
+                return
+            }
+            viewModel.configure(settings: settings)
+            guard regionFilter.selectedRegion == nil || observerRegionLookup.isLoaded else {
+                viewModel.loadRegionalPreviews(region: nil) { _ in false }
+                return
+            }
+            let observerRegions = observerRegionLookup.iataByName
+            let selectedCodes = regionFilter.selectedCodes
+            viewModel.loadRegionalPreviews(region: regionFilter.selectedRegion, openChannelID: selectedChannelID) { observer in
+                guard let selectedCodes else { return true }
+                return observerRegions[observer].map { selectedCodes.contains($0.uppercased()) } ?? false
             }
         }
         .onChange(of: viewModel.regionalPreviews) { updateVisibleChannels() }
@@ -216,11 +273,19 @@ struct ChannelsListScreen: View {
             }
             selectedChannelSnapshot = channel(matching: selectedID) ?? selectedChannelSnapshot
         }
-        .onChange(of: liveFeed.recentEvents.first?.id) {
-            scheduleLiveRefreshIfNeeded()
+        .onChange(of: preferredCompactColumn) {
+            if preferredCompactColumn == .sidebar, detailDisappeared { presentedDetailID = nil }
+            updateSidebarVisibility()
         }
-        .onDisappear {
-            liveRefreshTask?.cancel()
+        .onChange(of: isTabActive) { updateSidebarVisibility() }
+        .onChange(of: horizontalSizeClass) { updateSidebarVisibility() }
+        .onChange(of: settings.sourceSession.id) { updateSidebarVisibility() }
+        .onChange(of: latestChannelTrafficID) { noteLiveTraffic() }
+        .task(id: liveRefresh.deadline) {
+            guard let deadline = liveRefresh.deadline else { return }
+            do { try await Task.sleep(for: .seconds(max(0, deadline.timeIntervalSinceNow))) } catch { return }
+            guard !Task.isCancelled, liveRefresh.deadline == deadline else { return }
+            startLiveRefresh()
         }
         .sheet(isPresented: $isShowingAddChannel) {
             MonitorChannelSheet()
@@ -251,28 +316,53 @@ struct ChannelsListScreen: View {
             ?? viewModel.channels.first { $0.id == id }
     }
 
-    /// Mirrors ChannelDetailScreen's live-refresh: a burst of GRP_TXT events
-    /// (one per observer that heard the same message) gets coalesced into a
-    /// single re-fetch after a short quiet period, rather than hammering
-    /// /api/channels and /api/packets on every individual event.
-    private func scheduleLiveRefreshIfNeeded() {
-        guard let latestEvent = liveFeed.recentEvents.first,
-              latestEvent.id != lastProcessedLiveEventID else { return }
-        lastProcessedLiveEventID = latestEvent.id
-        guard isPossiblyChannelRelevant(latestEvent) else { return }
+    private var listScope: String { "\(settings.sourceSession.id)|\(regionFilter.selectedRegion ?? "")" }
 
-        liveRefreshTask?.cancel()
-        liveRefreshTask = Task {
-            try? await Task.sleep(for: .seconds(1))
-            guard !Task.isCancelled else { return }
-            async let channels: Void = viewModel.loadChannels(region: regionFilter.selectedRegion, forceRefresh: true)
-            async let summaries: Void = viewModel.refreshMonitoredSummaries(
-                channels: monitorStore.channels,
-                region: regionFilter.selectedRegion,
-                monitorStore: monitorStore,
-                forceRefresh: true
+    private var latestChannelTrafficID: Int? {
+        liveFeed.recentEvents.first(where: isPossiblyChannelRelevant)?.id
+    }
+
+    private func updateSidebarVisibility() {
+        if observedSourceID != settings.sourceSession.id {
+            observedSourceID = settings.sourceSession.id
+            lastProcessedLiveEventID = latestChannelTrafficID
+            liveRefresh = ChannelListLiveRefresh()
+            livePacketHistory = ChannelPacketHistory()
+            let hash = liveFeed.recentEvents.first(where: isPossiblyChannelRelevant)?.data?.hash
+            _ = livePacketHistory.insert(hash)
+        } else {
+            noteLiveTraffic()
+        }
+        liveRefresh.setPresentation(sidebarAppeared: sidebarAppeared, regularWidth: horizontalSizeClass == .regular,
+                                    detailAppeared: presentedDetailID != nil, tabActive: isTabActive)
+        viewModel.setChannelListVisible(liveRefresh.visible)
+    }
+
+    private func noteLiveTraffic() {
+        guard let latestChannelTrafficID, latestChannelTrafficID != lastProcessedLiveEventID else { return }
+        lastProcessedLiveEventID = latestChannelTrafficID
+        let hash = liveFeed.recentEvents.first(where: { $0.id == latestChannelTrafficID })?.data?.hash
+        guard settings.beaconBackend != nil || livePacketHistory.insert(hash) else { return }
+        liveRefresh.receive(at: .now)
+    }
+
+    private func startLiveRefresh() {
+        guard !isLiveRefreshRunning, let deadline = liveRefresh.deadline, deadline <= .now else { return }
+        isLiveRefreshRunning = true
+        Task {
+            defer {
+                isLiveRefreshRunning = false
+                startLiveRefresh()
+            }
+            guard liveRefresh.begin(at: .now) else { return }
+            await viewModel.loadChannels(region: regionFilter.selectedRegion, forceRefresh: true, isLiveRefresh: true) { deadline in
+                liveRefresh.deferUntil(deadline)
+            }
+            guard liveRefresh.visible, liveRefresh.deadline == nil else { return }
+            await viewModel.refreshMonitoredSummaries(
+                channels: monitorStore.channels, region: regionFilter.selectedRegion,
+                monitorStore: monitorStore, forceRefresh: true
             )
-            _ = await (channels, summaries)
         }
     }
 
@@ -325,7 +415,10 @@ struct ChannelsListScreen: View {
     }
 
     private struct RegionalPreviewKey: Hashable {
+        let sourceID: UUID
         let region: String?
+        let visible: Bool
+        let openChannelID: String?
         let observersLoaded: Bool
         let channels: [MeshChannel]
     }
@@ -384,6 +477,7 @@ struct ChannelsListScreen: View {
 
     private func retryChannelLoad() {
         Task {
+            guard liveRefresh.visible else { return }
             await viewModel.loadChannels(region: regionFilter.selectedRegion, forceRefresh: true)
         }
     }
@@ -425,7 +519,11 @@ struct ChannelsListScreen: View {
             }
             selectedChannelSnapshot = channel
             selectedChannelID = channel.id
+            presentedDetailID = channel.id
+            detailDisappeared = false
+            sidebarReappearedDuringDetail = false
             preferredCompactColumn = .detail
+            updateSidebarVisibility()
         } label: {
             ChannelCard(
                 name: channel.name,

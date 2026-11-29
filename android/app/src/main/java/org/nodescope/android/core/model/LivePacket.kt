@@ -45,6 +45,7 @@ data class LivePacket(
     val routeType: Int? = null,
     /** An explicit path, including an empty one, disables prefix guessing. */
     val hasResolvedPath: Boolean = resolvedPath.isNotEmpty(),
+    val payloadChannelHash: Int? = null,
 ) {
     // Same transmission can have different observers and routes; retain those observations.
     // Built once per packet: the feed compares keys against every stored packet on each arrival.
@@ -90,7 +91,9 @@ fun parseLivePacket(data: JsonObject, live: Boolean, now: Long = System.currentT
         (data.text("raw_hex") ?: data.text("raw"))?.takeIf(String::isNotBlank),
         payload?.text("pubKey")?.takeIf(String::isNotBlank)?.lowercase(),
         (data.number("route_type") ?: header?.number("routeType"))?.toInt(),
-        hasResolvedPath = resolvedField != null)
+        hasResolvedPath = resolvedField != null,
+        payloadChannelHash = payload?.text("channelHash")?.let { it.toIntOrNull() ?: it.toIntOrNull(16) }
+            ?.takeIf { it in 0..255 })
 }
 private fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull
 private fun JsonObject.number(key: String) = (this[key] as? JsonPrimitive)?.doubleOrNull

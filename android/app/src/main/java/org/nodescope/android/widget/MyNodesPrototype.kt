@@ -47,6 +47,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
+import org.nodescope.android.core.network.nodeScopeUserAgent
 import okhttp3.Request
 import org.json.JSONException
 import org.json.JSONObject
@@ -329,7 +330,7 @@ class MyNodesPrototypeWorker(context: Context, parameters: WorkerParameters) :
 
     private companion object {
         val lock = Mutex()
-        val client = OkHttpClient.Builder().followRedirects(false)
+        val client = OkHttpClient.Builder().nodeScopeUserAgent().followRedirects(false)
             .callTimeout(15, TimeUnit.SECONDS).build()
     }
 }

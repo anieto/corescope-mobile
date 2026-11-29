@@ -12,6 +12,7 @@ struct ChannelDetailScreen: View {
     @Environment(RecentItemsStore.self) private var recentItemsStore
     @State private var viewModel = ChannelsViewModel()
     @State private var lastProcessedLiveEventID: Int?
+    @State private var conversationLiveRefresh = ChannelConversationLiveRefresh()
     @State private var liveRefreshTask: Task<Void, Never>?
     @State private var liveLoadTask: Task<Void, Never>?
     @State private var hasShownLatest = false
@@ -71,6 +72,10 @@ struct ChannelDetailScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             recentItemsStore.record(channel: effectiveChannel, source: favoriteSource)
+            conversationLiveRefresh.setVisible(true)
+            let latest = latestRelevantEvent
+            lastProcessedLiveEventID = latest?.id
+            conversationLiveRefresh.resetHistory(covering: latest?.data?.hash)
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -128,6 +133,9 @@ struct ChannelDetailScreen: View {
             }
         }
         .task(id: "\(channel.id)|\(regionFilter.selectedRegion ?? "")") {
+            let latest = latestRelevantEvent
+            lastProcessedLiveEventID = latest?.id
+            conversationLiveRefresh.resetHistory(covering: latest?.data?.hash)
             viewModel.configure(settings: settings)
             // SwiftUI can cancel this task while the conversation stays on screen,
             // and a cancelled load is discarded without an error, leaving "No
@@ -141,7 +149,7 @@ struct ChannelDetailScreen: View {
         .refreshable {
             await loadMessages(forceRefresh: true)
         }
-        .onChange(of: liveFeed.recentEvents.first?.id) {
+        .onChange(of: settings.beaconBackend == nil ? liveFeed.eventSequence : liveFeed.recentEvents.first?.id) {
             scheduleLiveRefreshIfNeeded()
         }
         // Beacon announces each decrypted message on its channel, so only that channel reloads.
@@ -156,6 +164,7 @@ struct ChannelDetailScreen: View {
             recentItemsStore.replaceChannel(from: channel.id, with: recoveredChannel, source: favoriteSource)
         }
         .onDisappear {
+            conversationLiveRefresh.setVisible(false)
             liveRefreshTask?.cancel()
             liveLoadTask?.cancel()
             liveLoadTask = nil
@@ -185,27 +194,24 @@ struct ChannelDetailScreen: View {
         viewModel.recoveredChannel ?? channel
     }
 
-    /// New GRP_TXT packets arrive continuously over the shared WebSocket feed
-    /// while this screen is open. A single new message often shows up as
-    /// several back-to-back events (once per observer), so this waits for a
-    /// short quiet period before re-fetching rather than refreshing on every
-    /// individual event.
-    ///
-    /// The relevance check below is deliberately permissive rather than a
-    /// strict `type == "packet" && payloadType == grpTxt` match: the feed can
-    /// also emit `type == "message"` events (undocumented shape, never
-    /// modeled here), and a "packet" event can legitimately arrive with
-    /// `decoded` entirely absent (decode can happen asynchronously
-    /// server-side). Treating both of those as "something may be relevant,
-    /// go check" — rather than silently dropping them — trades a few extra
-    /// refreshes for actually catching new messages.
+    private var latestRelevantEvent: LiveEnvelope? {
+        let keyHash = liveChannelHash
+        if settings.beaconBackend != nil {
+            return liveFeed.recentEvents.first {
+                Self.matchesLegacyEvent($0, name: effectiveChannel.name, hash: keyHash)
+            }
+        }
+        return LiveEnvelope.latestCoreScopeChannelEvent(in: liveFeed.recentEvents,
+            name: effectiveChannel.name, channelHash: keyHash)
+    }
+
     private func scheduleLiveRefreshIfNeeded() {
         // Beacon channels follow its channel-message events instead of every packet.
-        guard !usesBeaconChannelEvents else { return }
-        guard let latestEvent = liveFeed.recentEvents.first,
-              latestEvent.id != lastProcessedLiveEventID else { return }
+        guard conversationLiveRefresh.isVisible, !usesBeaconChannelEvents,
+              let latestEvent = latestRelevantEvent, latestEvent.id != lastProcessedLiveEventID else { return }
         lastProcessedLiveEventID = latestEvent.id
-        guard isPossiblyChannelRelevant(latestEvent) else { return }
+        guard conversationLiveRefresh.receive(hash: latestEvent.data?.hash,
+                                               deduplicate: settings.beaconBackend == nil) else { return }
         scheduleLiveRefresh()
     }
 
@@ -215,6 +221,7 @@ struct ChannelDetailScreen: View {
     }
 
     private func scheduleLiveRefresh() {
+        guard conversationLiveRefresh.isVisible else { return }
         // A newer event restarts only the quiet-period wait. The refresh itself
         // runs in its own task: cancelling it mid-request discards the response,
         // and on Beacon, where events arrive almost continuously, no refresh
@@ -229,17 +236,30 @@ struct ChannelDetailScreen: View {
 
     /// Starts a forced refresh unless one is already in flight.
     private func startLiveLoad() {
-        guard liveLoadTask == nil else { return }
+        guard conversationLiveRefresh.isVisible, liveLoadTask == nil else { return }
         liveLoadTask = Task {
-            await loadMessages(forceRefresh: true)
-            liveLoadTask = nil
+            guard conversationLiveRefresh.isVisible, !Task.isCancelled else { return }
+            await loadMessages(forceRefresh: true, live: !usesBeaconChannelEvents)
+            if !Task.isCancelled { liveLoadTask = nil }
         }
     }
 
-    private func isPossiblyChannelRelevant(_ event: LiveEnvelope) -> Bool {
-        guard event.type == "packet" else { return true }
-        let payloadType = event.data?.decoded?.header?.payloadType
-        return payloadType == nil || payloadType == PayloadType.grpTxt.rawValue
+    private var liveChannelHash: Int? {
+        ChannelCrypto.liveChannelHash(name: effectiveChannel.name, id: effectiveChannel.hash,
+                                      monitoredKeyHex: monitorStore.channel(matching: channel)?.keyHex)
+    }
+
+    static func isPossiblyChannelRelevant(_ event: LiveEnvelope, channel: MeshChannel, knownHash: Int? = nil) -> Bool {
+        event.matchesCoreScopeChannel(name: channel.name,
+            channelHash: knownHash ?? ChannelCrypto.liveChannelHash(name: channel.name, id: channel.hash))
+    }
+
+    private static func matchesLegacyEvent(_ event: LiveEnvelope, name: String, hash: Int?) -> Bool {
+        guard let type = event.data?.decoded?.header?.payloadType else { return true }
+        guard type == PayloadType.grpTxt.rawValue else { return false }
+        let payload = event.data?.decoded?.payload
+        if let channel = payload?.channel, !channel.isEmpty { return channel == name }
+        return hash.map { $0 == payload?.channelHash } ?? true
     }
 
     /// /api/channels/:hash/messages has no region query parameter, unlike
@@ -280,7 +300,7 @@ struct ChannelDetailScreen: View {
         return sides
     }
 
-    private func loadMessages(forceRefresh: Bool = false) async {
+    private func loadMessages(forceRefresh: Bool = false, live: Bool = false) async {
         if channel.isLocallyMonitored,
            let monitoredChannel = monitorStore.channel(matching: channel) {
             await viewModel.loadMonitoredMessages(
@@ -290,7 +310,7 @@ struct ChannelDetailScreen: View {
             )
             monitorStore.updateSummary(for: monitoredChannel.channelName, messages: viewModel.messages)
         } else {
-            await viewModel.loadMessages(channel: effectiveChannel, forceRefresh: forceRefresh)
+            await viewModel.loadMessages(channel: effectiveChannel, forceRefresh: forceRefresh, live: live)
         }
     }
 

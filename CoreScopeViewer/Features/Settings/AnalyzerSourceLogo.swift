@@ -27,13 +27,15 @@ struct AnalyzerSourceLogo: View {
                 if let bundled = UIImage(named: "SourceIcon-\(name)") {
                     logo(Image(uiImage: bundled))
                 } else {
-                    AsyncImage(url: Self.registryBaseURL.appending(path: path)) { phase in
-                        if let image = phase.image {
-                            logo(image)
+                    let url = Self.registryBaseURL.appending(path: path)
+                    RegistrySourceImage(url: url) { image in
+                        if let image {
+                            logo(Image(uiImage: image))
                         } else {
                             symbol
                         }
                     }
+                    .id(url)
                 }
             } else {
                 symbol
@@ -54,5 +56,23 @@ struct AnalyzerSourceLogo: View {
         Image(systemName: source.isDefault ? "star.circle.fill" : "antenna.radiowaves.left.and.right.circle.fill")
             .font(.monaspace(.title3))
             .foregroundStyle(source.isDefault ? .yellow : Color.accentColor)
+    }
+}
+
+private struct RegistrySourceImage<Content: View>: View {
+    let url: URL
+    @ViewBuilder let content: (UIImage?) -> Content
+    @State private var image: UIImage?
+
+    var body: some View {
+        content(image)
+            .task {
+                var request = URLRequest(url: url)
+                NodeScopeUserAgent.apply(to: &request)
+                guard let (data, response) = try? await URLSession.shared.data(for: request),
+                      let status = (response as? HTTPURLResponse)?.statusCode,
+                      (200..<300).contains(status), !Task.isCancelled else { return }
+                image = UIImage(data: data)
+            }
     }
 }

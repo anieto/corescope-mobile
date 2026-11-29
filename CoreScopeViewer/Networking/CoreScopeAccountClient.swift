@@ -147,6 +147,29 @@ enum AccountRepeaterError: Error, LocalizedError {
     }
 }
 
+private actor CoreScopeAccountReads {
+    static let shared = CoreScopeAccountReads()
+
+    private struct Key: Hashable {
+        let url: URL
+        let cookie: String
+    }
+
+    private var requests: [Key: Task<(Data, URLResponse), Error>] = [:]
+
+    func load(_ request: URLRequest, session: URLSession) async throws -> (Data, URLResponse) {
+        guard let url = request.url, let cookie = request.value(forHTTPHeaderField: "Cookie") else {
+            return try await session.data(for: request)
+        }
+        let key = Key(url: url, cookie: cookie)
+        if let task = requests[key] { return try await task.value }
+        let task = Task { try await session.data(for: request) }
+        requests[key] = task
+        defer { requests[key] = nil }
+        return try await task.value
+    }
+}
+
 actor CoreScopeAccountClient {
     let origin: URL
     private let session: URLSession
@@ -162,6 +185,7 @@ actor CoreScopeAccountClient {
         self.cookie = cookie
         self.lifetime = lifetime
         self.save = save
+        NodeScopeUserAgent.apply(to: configuration)
         configuration.httpCookieStorage = nil
         configuration.httpShouldSetCookies = false
         configuration.urlCache = nil
@@ -327,7 +351,12 @@ actor CoreScopeAccountClient {
         if let csrf { request.setValue(csrf, forHTTPHeaderField: "X-CS-CSRF") }
         try Task.checkCancellation()
         try lifetime?.check()
-        let (data, response) = try await session.data(for: request)
+        let (data, response): (Data, URLResponse)
+        if method == "GET", path == "api/auth/me" || path == "api/account/notifications" {
+            (data, response) = try await CoreScopeAccountReads.shared.load(request, session: session)
+        } else {
+            (data, response) = try await session.data(for: request)
+        }
         try Task.checkCancellation()
         try lifetime?.check()
         guard let http = response as? HTTPURLResponse, http.url?.host == origin.host,

@@ -7,13 +7,14 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.*
+import org.nodescope.android.core.network.nodeScopeUserAgent
 
 enum class CoverageTerrainCatalogLoadState { INVALID_REQUEST, INVALID_RESPONSE, HTTP_STATUS }
 class CoverageTerrainCatalogLoadFailure(val state: CoverageTerrainCatalogLoadState, val status: Int? = null) : Exception(state.name)
 
 /** Fetches one catalog from a caller-configured trusted HTTPS endpoint. No retries or redirects. */
 object CoverageTerrainCatalogLoader {
-    private val sharedClient = OkHttpClient()
+    private val sharedClient = OkHttpClient.Builder().nodeScopeUserAgent().build()
     suspend fun load(endpoint: String, timeoutMillis: Long = 30_000,
                      client: OkHttpClient = sharedClient): CoverageTerrainCatalog {
         val valid = runCatching {

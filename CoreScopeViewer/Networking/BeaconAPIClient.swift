@@ -171,6 +171,7 @@ struct BeaconAPIClient: Sendable {
         guard let url = components.url else { throw APIError.invalidURL }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
+        NodeScopeUserAgent.apply(to: &request)
         let requestCopy = request
         let task = Task {
             if let requestAllowance {

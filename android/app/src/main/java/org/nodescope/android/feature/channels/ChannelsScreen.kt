@@ -23,8 +23,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
+import android.os.SystemClock
 import org.nodescope.android.core.design.*
 import org.nodescope.android.core.model.AnalyzerSelection
+import org.nodescope.android.core.model.LivePacket
 import org.nodescope.android.core.network.LiveFeedState
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -36,8 +38,10 @@ fun ChannelsScreen(
     selectedId: String? = null,
     resetRequest: Int = 0,
     favoriteIds: Set<String> = emptySet(),
+    openChannelId: String? = null,
+    listVisible: Boolean = true,
 ) {
-    val channelState by model.channels.state.collectAsStateWithLifecycle()
+    val channelState by model.channels.collectAsStateWithLifecycle()
     val packetState by model.packets.state.collectAsStateWithLifecycle()
     val stored by model.monitor.channels.collectAsStateWithLifecycle()
     var source by rememberSaveable { mutableStateOf(ChannelSource.ALL) }
@@ -54,13 +58,32 @@ fun ChannelsScreen(
     val beacon = LocalBeaconSource.current
     val monitored = if (beacon) emptyList() else stored
 
-    LaunchedEffect(selection, beacon) { model.channels.load(selection) }
-    LaunchedEffect(selection, monitored.isNotEmpty()) { if (!beacon && monitored.isNotEmpty()) model.packets.load(selection) }
+    DisposableEffect(model, listVisible) {
+        model.listLiveRefresh.setVisible(listVisible)
+        onDispose { model.listLiveRefresh.setVisible(false) }
+    }
+    LaunchedEffect(selection, beacon, listVisible) {
+        if (listVisible && model.channels.value.key != selection) model.loadChannelList(selection)
+    }
+    LaunchedEffect(selection, monitored.isNotEmpty(), listVisible) {
+        if (listVisible && !beacon && monitored.isNotEmpty() && model.packets.state.value.key != selection) {
+            model.packets.load(selection)
+        }
+    }
     fun refresh() {
-        model.channels.load(selection, force = true)
+        if (!listVisible || !model.listLiveRefresh.isVisible) return
+        model.loadChannelList(selection, force = true)
         if (!beacon && monitored.isNotEmpty()) model.packets.load(selection, force = true)
     }
-    LiveChannelRefresh(feed, ::refresh)
+
+
+    val liveDeadline by model.listLiveRefresh.deadlines.collectAsStateWithLifecycle()
+    val scheduledRefresh by rememberUpdatedState(::refresh)
+    LaunchedEffect(model, selection, listVisible, liveDeadline, channelState.loading) {
+        val deadline = liveDeadline?.takeIf { listVisible && !channelState.loading } ?: return@LaunchedEffect
+        delay((deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0))
+        if (!model.channels.value.loading && model.listLiveRefresh.begin(SystemClock.elapsedRealtime())) scheduledRefresh()
+    }
 
     val packets = packetState.value.takeIf { packetState.key == selection }.orEmpty()
     val summaries = remember(packets, monitored) {
@@ -69,7 +92,14 @@ fun ChannelsScreen(
     val loaded = channelState.value.takeIf { channelState.key == selection }.orEmpty()
     // With a region chosen, each preview is the latest message heard there, as its conversation
     // shows (iOS), not the server's network-wide latest.
-    LaunchedEffect(selection, loaded, feed.observers) { if (!beacon) model.loadRegionalPreviews(selection, loaded, feed.observers) }
+    LaunchedEffect(selection, loaded, feed.observers, beacon, listVisible, openChannelId) {
+        if (beacon) model.clearRegionalPreviews()
+        else model.loadRegionalPreviews(selection, loaded, feed.observers, openChannelId, listVisible)
+    }
+    DisposableEffect(model, listVisible) {
+        if (!listVisible) model.stopRegionalPreviewRefresh()
+        onDispose { model.stopRegionalPreviewRefresh() }
+    }
     val previews by model.regionalPreviews.collectAsStateWithLifecycle()
     val noRegionalMessages = stringResource(R.string.channels_no_regional_messages)
     val server = remember(loaded, previews, selection.region, noRegionalMessages) {
@@ -151,15 +181,33 @@ fun ChannelsScreen(
  * quiet period before refreshing. Packets whose type is not yet decoded may be channel traffic.
  */
 @Composable
-internal fun LiveChannelRefresh(feed: LiveFeedState, refresh: () -> Unit) {
-    val trigger = feed.packets.firstOrNull { it.isLive && (it.payloadType == 5 || it.payloadType == null) }?.key
-    var handled by remember { mutableStateOf(trigger) }
+internal fun LiveChannelRefresh(feed: LiveFeedState, scope: Any, name: String, channelHash: Int?, refresh: () -> Unit) {
+    val packet = if (feed.beacon == null) {
+        latestCoreScopeChannelPacket(feed.packets, name, channelHash)
+    } else {
+        feed.packets.firstOrNull { packet ->
+            packet.isLive && (packet.payloadType == null || packet.payloadType == 5 &&
+                (packet.payloadChannel?.let { it == name }
+                    ?: (channelHash == null || packet.payloadChannelHash == channelHash)))
+        }
+    }
+    val lifetime = remember(scope) { ChannelConversationLiveRefresh(packet?.hash) }
+    DisposableEffect(lifetime) {
+        lifetime.isVisible = true
+        onDispose { lifetime.isVisible = false }
+    }
+    var handled by remember(scope) { mutableStateOf(packet?.key) }
+    var pending by remember(scope) { mutableStateOf<String?>(null) }
     val latestRefresh by rememberUpdatedState(refresh)
-    LaunchedEffect(trigger) {
-        if (trigger == null || trigger == handled) return@LaunchedEffect
+    LaunchedEffect(scope, packet?.key) {
+        if (packet == null || packet.key == handled) return@LaunchedEffect
+        handled = packet.key
+        if (lifetime.receive(packet.hash, deduplicate = feed.beacon == null)) pending = packet.key
+    }
+    LaunchedEffect(scope, pending) {
+        if (pending == null || !lifetime.isVisible) return@LaunchedEffect
         delay(1_000)
-        handled = trigger
-        latestRefresh()
+        if (lifetime.isVisible) latestRefresh()
     }
 }
 
@@ -211,4 +259,34 @@ private fun ChannelCard(row: ChannelRow, now: Long, isSelected: Boolean, onClick
             }
         }
     }
+}
+
+internal class ChannelConversationLiveRefresh(coveredHash: String? = null) {
+    var isVisible = false
+    private val history = ChannelPacketHistory().apply { insert(coveredHash) }
+
+    fun receive(hash: String?, deduplicate: Boolean = true): Boolean =
+        isVisible && (!deduplicate || history.insert(hash))
+}
+
+internal fun latestCoreScopeChannelPacket(packets: List<LivePacket>, name: String, channelHash: Int?): LivePacket? =
+    packets.indices.firstOrNull { index ->
+        val packet = packets[index]
+        packet.isLive && packet.matchesLiveChannel(name, channelHash, packets.subList(index + 1, packets.size))
+    }?.let { packets[it] }
+
+internal fun LivePacket.matchesLiveChannel(name: String, channelHash: Int?, earlier: List<LivePacket> = emptyList()): Boolean {
+    val needsChannel = payloadType == 5 && payloadChannel == null && payloadChannelHash == null
+    val prior = if ((payloadType == null || needsChannel) && hash.isNotEmpty()) earlier.firstOrNull {
+        it.isLive && it.hash == hash && it.payloadType != null &&
+            (it.payloadType != 5 || it.payloadChannel != null || it.payloadChannelHash != null)
+    } else null
+    val type = payloadType ?: prior?.payloadType
+        ?: return listOf(hash, rawHex, observerId, observerName).none { !it.isNullOrEmpty() }
+    if (type != 5) return false
+    if (needsChannel && prior == null && payloadText == null &&
+        listOf(hash, rawHex, observerId, observerName).any { !it.isNullOrEmpty() }) return false
+    val channel = payloadChannel ?: prior?.payloadChannel
+    if (!channel.isNullOrEmpty()) return channel == name
+    return channelHash == null || (payloadChannelHash ?: prior?.payloadChannelHash) == channelHash
 }

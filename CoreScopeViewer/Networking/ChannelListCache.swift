@@ -25,7 +25,10 @@ actor ChannelListCache {
     private var generation = UUID()
     private let lifetime: TimeInterval = 90
     private var entries: [Key: Entry] = [:]
+    private var lastRequestStartedAt: [String: Date] = [:]
     private var inFlightLoads: [RequestKey: Task<[MeshChannel], Error>] = [:]
+
+    struct LiveCooldown: Error { let until: Date }
 
     func clear() {
         generation = UUID()
@@ -37,9 +40,13 @@ actor ChannelListCache {
     func load(
         for key: Key,
         using apiClient: any AnalyzerBackend,
-        forceRefresh: Bool = false
+        forceRefresh: Bool = false,
+        isLiveRefresh: Bool = false,
+        canStart: (@MainActor @Sendable () -> Bool)? = nil
     ) async throws -> [MeshChannel] {
         try apiClient.sourceSession.check()
+        if let canStart, await !canStart() { throw CancellationError() }
+        try Task.checkCancellation()
         let generation = self.generation
         guard key.sessionID == apiClient.sourceSession.id else { throw CancellationError() }
         let requestKey = RequestKey(key: key, sessionID: apiClient.sourceSession.id)
@@ -56,7 +63,14 @@ actor ChannelListCache {
             return result
         }
 
+        let now = Date.now
+        if isLiveRefresh, !(apiClient is BeaconBackend),
+           let retryAt = lastRequestStartedAt[key.source]?.addingTimeInterval(15), now < retryAt {
+            throw LiveCooldown(until: retryAt)
+        }
+        lastRequestStartedAt[key.source] = now
         let load = Task { [apiClient] in
+            if let canStart, await !canStart() { throw CancellationError() }
             let response = try await apiClient.channels(region: key.region)
             return response.channels
         }
