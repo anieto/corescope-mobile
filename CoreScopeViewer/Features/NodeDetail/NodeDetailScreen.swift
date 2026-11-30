@@ -311,12 +311,14 @@ struct NodeDetailScreen: View {
             NavigationStack {
                 ScrollView {
                     BeaconRecordedRoutesSection(source: displayedNode.publicKey,
-                        target: destination.publicKey, usesRegionSelection: false, onUnsupported: {
+                        target: destination.publicKey, usesRegionSelection: false, showsHeading: false, onUnsupported: {
                             routesUnavailable = true
                             routeDestination = nil
                         })
-                        .padding()
+                        .adaptiveContentWidth()
+                        .padding(16)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .meshPageBackground()
                 .navigationTitle("Recorded routes")
                 .toolbar { Button("Done") { routeDestination = nil } }

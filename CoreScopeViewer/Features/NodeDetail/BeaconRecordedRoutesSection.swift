@@ -5,6 +5,7 @@ struct BeaconRecordedRoutesSection: View {
     let source: String
     let target: String
     var usesRegionSelection = true
+    var showsHeading = true
     var onUnsupported: () -> Void = {}
 
     @Environment(AnalyzerSettings.self) private var settings
@@ -21,7 +22,9 @@ struct BeaconRecordedRoutesSection: View {
         Group {
             if !unavailable && settings.beaconBackend?.serverInfo.supportsRouteSearch == true {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Recorded routes").font(.monaspace(.headline))
+                    if showsHeading {
+                        Text("Recorded routes").font(.monaspace(.headline))
+                    }
                     if let failure {
                         Text(failure).foregroundStyle(.secondary)
                     } else if let routes {
@@ -45,6 +48,8 @@ struct BeaconRecordedRoutesSection: View {
                         ProgressView()
                     }
                 }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .instrumentCard()
             }
         }
@@ -126,11 +131,14 @@ private struct BeaconRecordedRoutesList: View {
                         BeaconRecordedRouteRow(route: routes[index]) {
                             selectedRoute = BeaconRouteSelection(route: routes[index])
                         }
+                        .padding(16)
                         .instrumentCard()
                     }
                 }
-                .padding()
+                .adaptiveContentWidth()
+                .padding(16)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .meshPageBackground()
             .navigationTitle("Recorded routes")
             .toolbar { Button("Done") { dismiss() } }
