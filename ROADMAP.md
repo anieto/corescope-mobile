@@ -456,7 +456,7 @@ Estimated Coverage shipped through 0.11.0. It includes:
 
 ## 1.0 release candidate checklist
 
-- [ ] Before releasing 1.0: analyzer.bostonme.sh and analyzer.newenglandme.sh return JSON on API routes and accept the WebSocket handshake with User-Agent: NodeScope-iOS/1.0.0 (Anubis allow rule ^NodeScope requested from Yellowcooln 2026-11-29).
+- [x] Before releasing 1.0: analyzer.bostonme.sh and analyzer.newenglandme.sh return JSON on API routes and accept the WebSocket handshake with User-Agent: NodeScope-iOS/1.0.0 (Anubis allow rule ^NodeScope requested from Yellowcooln 2026-11-29; verified 2026-11-29: JSON on /api/config/client, /api/channels and /api/nodes, WebSocket 101 on both hosts).
 - [ ] Raise the staging push relay's memory limit before restarting it. Staging
   stopped on 2026-11-20 after running out of memory.
 - [ ] Fix the dark-mode Link Profile route bug.
