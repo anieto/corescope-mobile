@@ -288,9 +288,12 @@ class BeaconServerCatalog(private val store: BeaconServerStore) {
     suspend fun probe(client: BeaconApiClient): BeaconServerInfo {
         val info = client.serverInfo()
         client.sourceSession.check()
-        val records = saved().toMutableMap()
-        records[client.cacheIdentifier] = info
-        store.save(protocolJson.encodeToString(serializer, records))
+        mutex.withLock {
+            client.sourceSession.check()
+            val records = saved().toMutableMap()
+            records[client.cacheIdentifier] = info
+            store.save(protocolJson.encodeToString(serializer, records))
+        }
         return info
     }
 

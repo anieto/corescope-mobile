@@ -918,13 +918,48 @@ class BeaconApiTest {
         later.setHost(host)
         later.resolve(knownCoreScope = true)
         assertTrue("A remembered Beacon wins over a CoreScope listing", later.route(host) is AnalyzerSourceRouter.Route.Beacon)
-        assertEquals(1, fake.requests.size)
+        assertEquals(2, fake.requests.size)
 
         val known = AnalyzerSourceRouter(client(fake), BeaconServerCatalog(InMemoryBeaconServerStore())) { _, _ -> fail("No probe") }
         known.setHost("analyzer.meshtexas.org")
         known.resolve(knownCoreScope = true)
         assertTrue(known.state.value.ready)
-        assertEquals(1, fake.requests.size)
+        assertEquals(2, fake.requests.size)
+    }
+
+    @Test fun rememberedBeaconRefreshUpdatesGatesAndOnlyRenewsWhenDifferent() = runBlocking {
+        val fake = FakeBeacon(mutableMapOf("info" to Triple(200, """{"serverVersion":"2.2.0"}""", null)))
+        val router = AnalyzerSourceRouter(client(fake), BeaconServerCatalog(InMemoryBeaconServerStore())) { _, _ ->
+            fail("A recorded Beacon must never fall back to CoreScope")
+        }
+        router.setHost(host)
+        router.resolve(knownCoreScope = false)
+        val old = router.state.value.session
+        assertFalse(router.currentBeacon!!.serverInfo.supportsRouteSearch)
+        router.requestResolution()
+        fake.routes["info"] = Triple(503, "{}", null)
+        router.resolve(knownCoreScope = true)
+        assertTrue(router.state.value.ready)
+        assertNull(router.state.value.error)
+        assertSame(old, router.state.value.session)
+
+        fake.routes["info"] = Triple(200, """{"serverVersion":"2.3.4"}""", null)
+        router.refreshBeaconInfo()
+        val refreshed = checkNotNull(router.currentBeacon)
+        assertTrue(refreshed.serverInfo.supportsRouteSearch)
+        assertTrue(refreshed.serverInfo.supportsRegionBorders)
+        assertFalse(old.isCurrent)
+        assertEquals(refreshed.serverInfo, router.catalog.knownInfo(refreshed.client))
+
+        router.refreshBeaconInfo()
+        assertSame(refreshed.sourceSession, router.state.value.session)
+
+        fake.routes["info"] = Triple(200, """{"serverVersion":"2.0.2"}""", null)
+        router.refreshBeaconInfo()
+        assertFalse(router.state.value.ready)
+        assertNotNull(router.state.value.error)
+        assertEquals(AnalyzerSourceRouter.Route.NotReady, router.route(host))
+        assertFalse(refreshed.sourceSession.isCurrent)
     }
 
     @Test fun nothingIsRoutedBeforeASourceIsSelected() = runBlocking {

@@ -25,6 +25,7 @@ struct NodeScopeApp: App {
     @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
     @AppStorage(AppearanceSettings.backgroundTextureDefaultsKey) private var backgroundTextureEnabled = true
     @Environment(\.scenePhase) private var scenePhase
+    @State private var beaconBackgroundedAt: ContinuousClock.Instant?
 
     init() {
         AppFont.styleNavigationTitles()
@@ -147,7 +148,17 @@ struct NodeScopeApp: App {
                 await analyzerSourceRegistry.refresh()
             }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active { liveFeed.resumeAfterForeground() }
+                if phase == .background {
+                    beaconBackgroundedAt = .now
+                } else if phase == .active {
+                    liveFeed.resumeAfterForeground()
+                    let backgroundedAt = beaconBackgroundedAt
+                    beaconBackgroundedAt = nil
+                    if hasCompletedOnboarding, let backgroundedAt,
+                       backgroundedAt.duration(to: .now) >= .seconds(30 * 60) {
+                        Task { await settings.refreshBeaconInfo() }
+                    }
+                }
             }
             .task(id: "\(hasCompletedOnboarding)|\(settings.sourceResolutionID)") {
                 guard hasCompletedOnboarding else { return }

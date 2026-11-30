@@ -53,6 +53,7 @@ class AnalyzerSourceRouter(
     private val mutableState = MutableStateFlow(State())
     val state: StateFlow<State> = mutableState.asStateFlow()
     private var resolvingId: Long? = null
+    private var refreshingBeaconSessionId: java.util.UUID? = null
 
     /** A different host drops the Beacon selection and starts a new source session. */
     fun setHost(host: String?) {
@@ -78,9 +79,11 @@ class AnalyzerSourceRouter(
             resolvingId = resolutionId
         }
         val captured = start.session
+        var hasRememberedBeacon = false
         try {
             val client = BeaconApiClient("https://$host", captured, http)
             val remembered = catalog.knownInfo(client)
+            hasRememberedBeacon = remembered != null
             captured.check()
             if (mutableState.value.resolutionId != resolutionId) return
             val selected = mutableState.value.beacon
@@ -117,6 +120,44 @@ class AnalyzerSourceRouter(
             fail(resolutionId, captured, e.analyzerErrorText(R.string.app_couldn_t_identify_this_server))
         } finally {
             synchronized(lock) { if (resolvingId == resolutionId) resolvingId = null }
+        }
+        if (hasRememberedBeacon && mutableState.value.resolutionId == resolutionId) refreshBeaconInfo()
+    }
+
+    suspend fun refreshBeaconInfo() {
+        val start = synchronized(lock) {
+            val current = mutableState.value
+            if (current.host == null || !current.session.isCurrent || refreshingBeaconSessionId == current.session.id) return
+            refreshingBeaconSessionId = current.session.id
+            current
+        }
+        val captured = start.session
+        try {
+            val client = BeaconApiClient("https://${start.host}", captured, http)
+            if (catalog.knownInfo(client) == null) return
+            val info = catalog.resolve(client, refreshKnown = true)
+            synchronized(lock) {
+                val current = mutableState.value
+                if (current.resolutionId != start.resolutionId || current.session.id != captured.id || !captured.isCurrent) return
+                selectBeacon(info, captured.id)
+                mutableState.value = mutableState.value.copy(ready = true, error = null)
+            }
+        } catch (e: BeaconApiException.UnsupportedVersion) {
+            synchronized(lock) {
+                val current = mutableState.value
+                if (current.resolutionId != start.resolutionId || current.session.id != captured.id || !captured.isCurrent) return
+                val nextSession = if (current.beacon == null) captured else AnalyzerSourceSession().also { captured.invalidate() }
+                mutableState.value = current.copy(session = nextSession, beacon = null, ready = false,
+                    error = e.analyzerErrorText(R.string.app_couldn_t_identify_this_server))
+            }
+        } catch (e: CancellationException) {
+            if (!currentCoroutineContext().isActive) throw e
+        } catch (_: Exception) {
+            // Keep the verified backend during outages and rate limits.
+        } finally {
+            synchronized(lock) {
+                if (refreshingBeaconSessionId == captured.id) refreshingBeaconSessionId = null
+            }
         }
     }
 

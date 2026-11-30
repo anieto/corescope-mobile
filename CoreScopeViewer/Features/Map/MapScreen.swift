@@ -170,6 +170,7 @@ struct MapScreen: View {
     /// The replay request every-node lookup was last loaded for (see `replayLeavesLoadedNodes`).
     @State private var replayNodesRequestID: UUID?
     @State private var loadedAnalyzerSessionID: UUID?
+    @State private var loadedSourcePresentationID: UUID?
     @State private var lastFramedMapScopeID: String?
     @State private var displayUpdateTask: Task<Void, Never>?
     @State private var incomingEventTask: Task<Void, Never>?
@@ -863,19 +864,19 @@ struct MapScreen: View {
         .task(id: "\(settings.sourceSession.id)|\(isTabActive)|\(nodeFilters.regionOutlines == true)|\(borderCodes.joined(separator: ","))") {
             await loadBorders()
         }
-        .onChange(of: mapLoadTaskID) { previewNode = nil }
+        .onChange(of: mapFramingID) { previewNode = nil }
         .task(id: mapLoadTaskID) {
             let sourceHost = settings.host
             let sourceSessionID = settings.sourceSession.id
             let selectedRegion = regionFilter.selectedRegion
-            let mapScopeID = mapLoadTaskID
+            let mapScopeID = mapFramingID
             let shouldFrameMapScope = lastFramedMapScopeID != mapScopeID
             isChangingRegion = true
-            let analyzerChanged = loadedAnalyzerSessionID != sourceSessionID
+            let analyzerChanged = loadedSourcePresentationID != settings.sourcePresentationID
 
             if analyzerChanged {
                 nodeFilters = MapNodeFilterSelection.persisted(for: sourceHost)
-            } else {
+            } else if shouldFrameMapScope {
                 // An observer belongs to one region, so changing scope resets
                 // an observer selection that may no longer be available.
                 nodeFilters.selectedObserverID = nil
@@ -896,8 +897,9 @@ struct MapScreen: View {
                 }
             }
 
+            loadedAnalyzerSessionID = sourceSessionID
             if analyzerChanged {
-                loadedAnalyzerSessionID = sourceSessionID
+                loadedSourcePresentationID = settings.sourcePresentationID
                 viewModel.resetForAnalyzerSource()
                 iataCoordinates = [:]
                 iataRadiusKm = [:]
@@ -974,7 +976,7 @@ struct MapScreen: View {
                   signature == sourceRegionViewportSignature,
                   let viewport = sourceRegionViewport else { return }
             moveCamera(to: viewport)
-            lastFramedMapScopeID = mapLoadTaskID
+            lastFramedMapScopeID = mapFramingID
         }
         // Watched from a hidden child view: reading the feed's counters here would re-evaluate
         // the whole map, markers and all, on every packet.
@@ -2888,7 +2890,7 @@ struct MapScreen: View {
     private var sourceRegionViewportSignature: String? {
         guard let viewport = sourceRegionViewport else { return nil }
         return [
-            settings.sourceSession.id.uuidString,
+            settings.sourcePresentationID.uuidString,
             String(viewport.latitude),
             String(viewport.longitude),
             String(viewport.latitudeDelta),
@@ -2897,8 +2899,12 @@ struct MapScreen: View {
     }
 
     private var mapLoadTaskID: String {
+        "\(settings.sourceSession.id)|\(mapFramingID)"
+    }
+
+    private var mapFramingID: String {
         [
-            settings.sourceSession.id.uuidString,
+            settings.sourcePresentationID.uuidString,
             regionFilter.selectedRegion ?? "all",
             communitySourceViewportSignature ?? "server-default"
         ].joined(separator: "|")

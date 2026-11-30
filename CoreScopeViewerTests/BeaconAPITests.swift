@@ -349,6 +349,38 @@ struct BeaconAPITests {
         #expect(restarted.sourceSession.id != originalID)
     }
 
+    @Test(arguments: [200, 503])
+    @MainActor func rememberedBeaconRefreshUpdatesCapabilityGates(status: Int) async throws {
+        let suite = "BeaconRefresh-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let catalog = BeaconServerCatalog(suiteName: suite)
+        let oldInfo = BeaconServerInfo(serverVersion: "2.2.0")
+        let oldSession = Self.session(targets: ["/api/v1/info"], body: #"{"serverVersion":"2.2.0"}"#)
+        let newSession = Self.session(targets: ["/api/v1/info"], status: status, body: #"{"serverVersion":"2.3.4"}"#)
+        defer { oldSession.invalidateAndCancel(); newSession.invalidateAndCancel() }
+        let settings = AnalyzerSettings()
+        let oldClient = try BeaconAPIClient(baseURL: settings.baseURL, sourceSession: settings.sourceSession, session: oldSession)
+        _ = try await catalog.probe(using: oldClient)
+        try settings.selectBeacon(verifiedServerInfo: oldInfo, expectedSessionID: settings.sourceSession.id)
+        let oldSourceSession = settings.sourceSession
+        let presentationID = settings.sourcePresentationID
+
+        await settings.resolveSource(knownCoreScope: true, catalog: catalog, session: newSession)
+        let refreshed = try #require(settings.beaconBackend?.serverInfo)
+        #expect(refreshed.serverVersion == (status == 200 ? "2.3.4" : "2.2.0"))
+        #expect(refreshed.supportsRouteSearch == (status == 200))
+        #expect(refreshed.supportsRegionBorders == (status == 200))
+        #expect(settings.sourceIsReady && settings.backendSelectionError == nil)
+        #expect(oldSourceSession.isCurrent == (status != 200))
+        #expect(settings.sourcePresentationID == presentationID)
+        #expect(await catalog.knownInfo(for: oldClient) == refreshed)
+
+        let updatedID = settings.sourceSession.id
+        await settings.refreshBeaconInfo(catalog: catalog, session: newSession)
+        #expect(settings.sourceSession.id == updatedID)
+    }
+
     @Test @MainActor func knownLegacySourceDoesNotRequireBeaconProbe() async throws {
         let suite = "CoreScopeStartup-\(UUID())"
         let defaults = try #require(UserDefaults(suiteName: suite))

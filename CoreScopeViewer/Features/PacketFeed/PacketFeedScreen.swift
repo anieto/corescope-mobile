@@ -719,7 +719,8 @@ private struct BeaconPacketSummary: View {
         }
         .task(id: LoadKey(sourceSessionID: settings.sourceSession.id, retryID: retryID)) {
             selectedRouteIndex = PacketReplayStore.allRoutes
-            await viewModel.load(hash: row.hash, sourceSessionID: settings.sourceSession.id, service: liveFeed)
+            await viewModel.load(hash: row.hash, sourceSessionID: settings.sourceSession.id,
+                                 sourcePresentationID: settings.sourcePresentationID, service: liveFeed)
         }
     }
 }

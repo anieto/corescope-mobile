@@ -645,7 +645,8 @@ private struct LinkProfilePersistentMap: View {
     }
 
     private func selection(for node: MeshNode?) -> ReportedRepeaterSelection? {
-        node.map { ReportedRepeaterSelection(publicKey: $0.publicKey, sourceID: settings.sourceSession.id) }
+        let sourceID = settings.beaconBackend == nil ? settings.sourceSession.id : settings.sourcePresentationID
+        return node.map { ReportedRepeaterSelection(publicKey: $0.publicKey, sourceID: sourceID) }
     }
 
     private func place(_ endpoint: LinkProfileEndpoint, at coordinate: CLLocationCoordinate2D, name: String?, selection: ReportedRepeaterSelection?) {
@@ -1618,7 +1619,8 @@ private struct LinkProfileDetails: View {
             }
             if settings.beaconBackend?.serverInfo.supportsRouteSearch == true,
                let a = model.reportedSelectionA, let b = model.reportedSelectionB,
-               a.sourceID == settings.sourceSession.id, b.sourceID == settings.sourceSession.id, a.publicKey != b.publicKey {
+               [settings.sourceSession.id, settings.sourcePresentationID].contains(a.sourceID),
+               [settings.sourceSession.id, settings.sourcePresentationID].contains(b.sourceID), a.publicKey != b.publicKey {
                 BeaconRecordedRoutesSection(source: a.publicKey, target: b.publicKey)
             }
             LinkProfileRadioSettings(model: model)

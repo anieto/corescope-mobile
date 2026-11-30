@@ -166,6 +166,12 @@ enum class Destination(val title: Int, val icon: ImageVector, val route: TopLeve
 
 @Composable
 fun NodeScopeApp(model: AppViewModel, preferences: AppPreferences) {
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+        model.recordBackground()
+    }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_START) {
+        model.refreshBeaconAfterBackground()
+    }
     val sources by model.sources.collectAsStateWithLifecycle()
     val saving by model.saving.collectAsStateWithLifecycle()
     val error by model.writeError.collectAsStateWithLifecycle()
@@ -199,7 +205,7 @@ fun NodeScopeApp(model: AppViewModel, preferences: AppPreferences) {
         val liveActions = remember(model) {
             org.nodescope.android.core.design.LiveFeedActions(model::setLiveFeedDemand, model::refreshBeaconObservers, model::retryBeaconMetadata)
         }
-        key(preferences.host, sourceStatus.session.id) { CompositionLocalProvider(
+        key(preferences.host, sourceStatus.backendType) { CompositionLocalProvider(
             org.nodescope.android.core.design.LocalBeaconSource provides (sourceStatus.beacon != null),
             org.nodescope.android.core.design.LocalBeaconBackend provides sourceStatus.beacon,
             org.nodescope.android.core.design.LocalLiveFeedActions provides liveActions) {
@@ -1036,7 +1042,8 @@ internal fun AppShell(
                         screen<MyNodesRoute> {
                             myNodesRepositories?.let { acquire ->
                                 org.nodescope.android.feature.explore.MyNodesScreen(preferences.host, library, acquire,
-                                    ::openNode, { id, name -> nav.navigate(ObserverRoute(id, name)) }, sourceName = sourceName)
+                                    ::openNode, { id, name -> nav.navigate(ObserverRoute(id, name)) }, sourceName = sourceName,
+                                    sourceSessionId = sourceSessionId)
                             }
                         }
                         screen<StorageRoute> { cacheStorage?.let { StorageScreen(it) { onRefresh() } } }

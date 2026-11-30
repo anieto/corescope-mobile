@@ -9,14 +9,16 @@ final class BeaconPacketDetailViewModel {
     private(set) var isLoading = false
     private(set) var errorMessage: String?
     private var sourceSessionID: UUID?
+    private var sourcePresentationID: UUID?
     private var loadID = UUID()
 
     func belongsToSource(_ identifier: UUID) -> Bool {
         sourceSessionID == identifier
     }
 
-    func load(hash: String, sourceSessionID: UUID, service: LiveFeedService) async {
-        if let previous = self.sourceSessionID, previous != sourceSessionID {
+    func load(hash: String, sourceSessionID: UUID, sourcePresentationID: UUID? = nil, service: LiveFeedService) async {
+        let presentationID = sourcePresentationID ?? sourceSessionID
+        if let previous = self.sourcePresentationID, previous != presentationID {
             loadID = UUID()
             detail = nil
             routes = []
@@ -24,8 +26,9 @@ final class BeaconPacketDetailViewModel {
             errorMessage = String(localized: "The server changed. Return to the packet list.")
             return
         }
-        guard !isLoading else { return }
+        guard !isLoading || self.sourceSessionID != sourceSessionID else { return }
         self.sourceSessionID = sourceSessionID
+        self.sourcePresentationID = presentationID
         let requestID = UUID()
         loadID = requestID
         isLoading = true

@@ -174,7 +174,7 @@ struct RootTabView: View {
             UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
             lastSelectedTabRawValue = selectedTab.rawValue
         }
-        .onChange(of: settings.sourceSession.id) {
+        .onChange(of: settings.sourcePresentationID) {
             resetAllTabs()
         }
         .task(id: "\(settings.sourceSession.id)|\(regionFilter.selectedRegion ?? "")") {
