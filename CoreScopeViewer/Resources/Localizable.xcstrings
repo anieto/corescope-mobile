@@ -26839,6 +26839,22 @@
         }
       }
     },
+    "Show all (%lld)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver todas (%lld)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver todas (%lld)"
+          }
+        }
+      }
+    },
     "Show all %lld observations" : {
       "localizations" : {
         "en" : {

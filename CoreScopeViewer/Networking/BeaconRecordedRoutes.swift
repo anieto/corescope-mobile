@@ -3,6 +3,7 @@ import Foundation
 struct BeaconRecordedRoute: Sendable {
     struct Hop: Decodable, Sendable {
         struct Node: Decodable, Sendable {
+            let publicKey: String?
             let name: String?
             let lat: Double?
             let lng: Double?
@@ -38,6 +39,14 @@ struct BeaconRecordedRoute: Sendable {
     let hopCount: Int
     let hops: [Hop]
     let lastSeen: Date
+
+    func matchesEndpoints(source: String, target: String) -> Bool {
+        func matches(_ hop: Hop?, _ key: String) -> Bool {
+            guard let resolved = hop?.node?.publicKey, !resolved.isEmpty else { return true }
+            return resolved.lowercased() == key.lowercased()
+        }
+        return matches(hops.first, source) && matches(hops.last, target)
+    }
 }
 
 extension BeaconBackend {
@@ -77,7 +86,7 @@ extension BeaconBackend {
                 // A server can support within-region searches only.
             }
         }
-        return routes.sorted { ($0.hopCount, -$0.lastSeen.timeIntervalSince1970) <
+        return routes.filter { $0.matchesEndpoints(source: source, target: target) }.sorted { ($0.hopCount, -$0.lastSeen.timeIntervalSince1970) <
             ($1.hopCount, -$1.lastSeen.timeIntervalSince1970) }
     }
 }

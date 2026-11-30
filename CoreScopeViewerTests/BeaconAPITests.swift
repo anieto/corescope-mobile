@@ -1217,6 +1217,33 @@ struct BeaconAPITests {
         #expect(feature == nil)
     }
 
+    @Test func recordedRoutesRejectResolvedPrefixCollisions() throws {
+        let source = "aa" + String(repeating: "1", count: 62)
+        let target = "bb" + String(repeating: "2", count: 62)
+        let otherSource = "aa" + String(repeating: "3", count: 62)
+        let otherTarget = "bb" + String(repeating: "4", count: 62)
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .millisecondsSince1970
+
+        func route(_ first: String?, _ last: String?) throws -> BeaconRecordedRoute {
+            func hop(_ prefix: String, _ key: String?) -> [String: Any] {
+                var hop: [String: Any] = ["hashBytes": prefix]
+                if let key { hop["node"] = ["publicKey": key] }
+                return hop
+            }
+            let data = try JSONSerialization.data(withJSONObject: [
+                "hopCount": 2, "lastSeen": 10, "hops": [hop("aa", first), hop("bb", last)]
+            ])
+            return try decoder.decode(BeaconRecordedRoute.WithinRegion.self, from: data).route
+        }
+
+        #expect(try route(source.uppercased(), target).matchesEndpoints(source: source, target: target))
+        #expect(try route(nil, target).matchesEndpoints(source: source, target: target))
+        #expect(try route(source, nil).matchesEndpoints(source: source, target: target))
+        #expect(try !route(otherSource, target).matchesEndpoints(source: source, target: target))
+        #expect(try !route(source, otherTarget).matchesEndpoints(source: source, target: target))
+    }
+
     @Test func routesDecodeTrimmedAndCrossRegionHops() throws {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .millisecondsSince1970

@@ -2106,4 +2106,5 @@
     <string name="beacon_routes_busy">Beacon is busy. Try again later.</string>
     <string name="beacon_routes_error">Couldn’t load recorded routes.</string>
     <string name="beacon_route_hops">Hops: %1$d</string>
+    <string name="beacon_routes_show_all">Show all (%1$d)</string>
 </resources>

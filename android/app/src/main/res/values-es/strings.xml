@@ -2120,4 +2120,5 @@
     <string name="beacon_routes_busy">Beacon está ocupado. Inténtalo de nuevo más tarde.</string>
     <string name="beacon_routes_error">No se pudieron cargar las rutas registradas.</string>
     <string name="beacon_route_hops">Saltos: %1$d</string>
+    <string name="beacon_routes_show_all">Ver todas (%1$d)</string>
 </resources>

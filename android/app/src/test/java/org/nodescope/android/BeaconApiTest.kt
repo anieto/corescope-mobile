@@ -769,17 +769,28 @@ class BeaconApiTest {
         val a = """{"items":[{"id":"$nodeId","publicKey":"$from","nodeType":2,"hashSize":2,"iatas":[{"iata":"AUS","lastHeard":10}]}],"hasMore":false}"""
         val b = """{"items":[{"id":"$nodeId","publicKey":"$to","nodeType":2,"iatas":[{"iata":"SAT","lastHeard":10}]}],"hasMore":false}"""
         val hops = """[{"hashBytes":"aaaa","node":{"name":"Start"}},{"hashBytes":"bb"}]"""
+        val wrongFrom = "aaaa" + "c".repeat(60)
+        val wrongTo = "bb" + "c".repeat(62)
+        val wrongSource = """[{"hashBytes":"aaaa","node":{"publicKey":"$wrongFrom"}},{"hashBytes":"bb"}]"""
+        val wrongTarget = """[{"hashBytes":"aaaa"},{"hashBytes":"bb","node":{"publicKey":"$wrongTo"}}]"""
+        val resolved = """[{"hashBytes":"aaaa","node":{"publicKey":"${from.uppercase()}"}},
+            {"hashBytes":"bb","node":{"publicKey":"$to"}}]"""
         val fake = FakeBeacon(mutableMapOf(
             "nodes?pubkey=$from" to Triple(200, a, null),
             "nodes?pubkey=$to" to Triple(200, b, null),
-            "routes/search?from=aaaa&to=bb&iatas=AUS" to Triple(200, """[{"hopCount":2,"lastSeen":10,"hops":$hops}]""", null),
+            "routes/search?from=aaaa&to=bb&iatas=AUS" to Triple(200, """[{"hopCount":2,"lastSeen":10,"hops":$hops},
+                {"hopCount":2,"lastSeen":9,"hops":$resolved},
+                {"hopCount":2,"lastSeen":8,"hops":$wrongSource},
+                {"hopCount":2,"lastSeen":7,"hops":$wrongTarget}]""", null),
             "routes/cross?fromHash=aaaa&toHash=bb&iatas=AUS%2CSAT" to Triple(200,
-                """[{"sourceSegment":$hops,"targetSegment":$hops,"totalHops":4,"crossHop":{"lastSeen":20}}]""", null),
+                """[{"sourceSegment":$hops,"targetSegment":$hops,"totalHops":4,"crossHop":{"lastSeen":20}},
+                    {"sourceSegment":$wrongSource,"targetSegment":$hops,"totalHops":4,"crossHop":{"lastSeen":19}}]""", null),
         ))
         val backend = BeaconBackend(api(fake), BeaconServerInfo("2.3.4"))
         val routes = checkNotNull(backend.recordedRoutes(from, to, "AUS"))
-        assertEquals(listOf(2, 4), routes.map { it.hopCount })
+        assertEquals(listOf(2, 2, 4), routes.map { it.hopCount })
         assertEquals(listOf("Start", "BB"), routes.first().hops.map { it.label })
+        assertEquals(listOf(10L, 9L, 20L), routes.map { it.lastSeen })
         assertNull(backend.recordedRoutes(from, to, null))
     }
 

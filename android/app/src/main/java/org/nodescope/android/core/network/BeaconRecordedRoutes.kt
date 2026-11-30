@@ -13,8 +13,14 @@ internal data class BeaconRecordedRoute(val hopCount: Int, val hops: List<Hop>, 
     }
 
     @Serializable
-    data class Node(val name: String? = null, val lat: Double? = null, val lng: Double? = null) {
+    data class Node(val name: String? = null, val lat: Double? = null, val lng: Double? = null, val publicKey: String? = null) {
         val coordinate: Coordinate? get() = Coordinate.gps(lat, lng)
+    }
+
+    fun matchesEndpoints(source: String, target: String): Boolean {
+        fun matches(hop: Hop?, key: String): Boolean =
+            hop?.node?.publicKey?.takeIf { it.isNotEmpty() }?.lowercase()?.let { it == key.lowercase() } ?: true
+        return matches(hops.firstOrNull(), source) && matches(hops.lastOrNull(), target)
     }
 
     @Serializable
@@ -63,5 +69,5 @@ internal suspend fun BeaconBackend.recordedRoutes(source: String, target: String
                 emptyList()
             }
         } else emptyList()
-        (routes + cross).sortedWith(compareBy<BeaconRecordedRoute> { it.hopCount }.thenByDescending { it.lastSeen })
+        (routes + cross).filter { it.matchesEndpoints(source, target) }.sortedWith(compareBy<BeaconRecordedRoute> { it.hopCount }.thenByDescending { it.lastSeen })
     }

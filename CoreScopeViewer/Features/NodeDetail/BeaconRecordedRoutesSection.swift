@@ -11,6 +11,7 @@ struct BeaconRecordedRoutesSection: View {
     @Environment(RegionFilterStore.self) private var region
     @State private var routes: [BeaconRecordedRoute]?
     @State private var selectedIndex: Int?
+    @State private var showsAll = false
     @State private var showsMap = false
     @State private var loading = false
     @State private var unavailable = false
@@ -31,21 +32,14 @@ struct BeaconRecordedRoutesSection: View {
                         if routes.isEmpty {
                             Text("Beacon hasn’t recorded a route between these nodes.").foregroundStyle(.secondary)
                         }
-                        ForEach(routes.indices, id: \.self) { index in
-                            Button {
+                        ForEach(routes.indices.prefix(10), id: \.self) { index in
+                            BeaconRecordedRouteRow(route: routes[index]) {
                                 selectedIndex = index
                                 showsMap = true
-                            } label: {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text("Hops: \(routes[index].hopCount)").font(.monaspace(.subheadline))
-                                    Text(routes[index].hops.map(\.label).joined(separator: " → "))
-                                        .font(.monaspace(.subheadline))
-                                    Text(routes[index].lastSeen, format: .dateTime)
-                                        .font(.caption).foregroundStyle(.secondary)
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
                             }
-                            .buttonStyle(.plain)
+                        }
+                        if routes.count > 10 {
+                            Button("Show all (\(routes.count))") { showsAll = true }
                         }
                     }
                 }
@@ -58,6 +52,8 @@ struct BeaconRecordedRoutesSection: View {
             loading = true
             failure = nil
             routes = nil
+            showsAll = false
+            showsMap = false
             do {
                 let result = try await backend.recordedRoutes(from: source, to: target, region: selectedRegion)
                 try Task.checkCancellation()
@@ -75,10 +71,63 @@ struct BeaconRecordedRoutesSection: View {
             }
             loading = false
         }
+        .sheet(isPresented: $showsAll) {
+            if let routes { BeaconRecordedRoutesList(routes: routes) }
+        }
         .sheet(isPresented: $showsMap) {
             if let routes, let selectedIndex, routes.indices.contains(selectedIndex) {
                 BeaconRecordedRouteMap(route: routes[selectedIndex])
             }
+        }
+    }
+}
+
+private struct BeaconRecordedRouteRow: View {
+    let route: BeaconRecordedRoute
+    let select: () -> Void
+
+    var body: some View {
+        Button(action: select) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Hops: \(route.hopCount)").font(.monaspace(.subheadline))
+                Text(route.hops.map(\.label).joined(separator: " → "))
+                    .font(.monaspace(.subheadline))
+                Text(route.lastSeen, format: .dateTime)
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct BeaconRecordedRoutesList: View {
+    let routes: [BeaconRecordedRoute]
+    @Environment(\.dismiss) private var dismiss
+    @State private var selectedIndex: Int?
+    @State private var showsMap = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                LazyVStack(spacing: 12) {
+                    ForEach(routes.indices, id: \.self) { index in
+                        BeaconRecordedRouteRow(route: routes[index]) {
+                            selectedIndex = index
+                            showsMap = true
+                        }
+                        .instrumentCard()
+                    }
+                }
+                .padding()
+            }
+            .meshPageBackground()
+            .navigationTitle("Recorded routes")
+            .toolbar { Button("Done") { dismiss() } }
+        }
+        .sheet(isPresented: $showsMap) {
+            if let selectedIndex { BeaconRecordedRouteMap(route: routes[selectedIndex]) }
         }
     }
 }

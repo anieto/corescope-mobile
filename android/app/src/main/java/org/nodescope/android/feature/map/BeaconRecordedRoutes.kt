@@ -1,6 +1,8 @@
 package org.nodescope.android.feature.map
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -61,9 +63,11 @@ internal fun BeaconRoutePicker(source: String) {
                     }
                 }
             } else {
-                RecordedRoutesSection(source, destination, region = null) {
-                    target = null
-                    available = false
+                Column(Modifier.fillMaxWidth().fillMaxHeight(0.8f).verticalScroll(rememberScrollState())) {
+                    RecordedRoutesSection(source, destination, region = null) {
+                        target = null
+                        available = false
+                    }
                 }
             }
         }
@@ -78,6 +82,7 @@ internal fun RecordedRoutesSection(source: String, target: String, region: Strin
     var missing by remember(backend, source, target, region) { mutableStateOf(false) }
     var failure by remember(backend, source, target, region) { mutableStateOf<Int?>(null) }
     var selected by remember(backend, source, target, region) { mutableStateOf<BeaconRecordedRoute?>(null) }
+    var showsAll by remember(backend, source, target, region) { mutableStateOf(false) }
     val unsupported by rememberUpdatedState(onUnsupported)
     LaunchedEffect(backend, source, target, region) {
         try {
@@ -102,17 +107,25 @@ internal fun RecordedRoutesSection(source: String, target: String, region: Strin
                 error != null -> Text(stringResource(error))
                 current == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
                 current.isEmpty() -> Text(stringResource(R.string.beacon_routes_empty))
-                else -> LazyColumn(Modifier.heightIn(max = 360.dp)) {
-                    items(current) { route ->
-                        TextButton(onClick = { selected = route }) {
-                            Column(Modifier.fillMaxWidth()) {
-                                Text(stringResource(R.string.beacon_route_hops, route.hopCount), fontFamily = MonaspaceNeon)
-                                Text(route.hops.joinToString(" → ") { it.label }, fontFamily = MonaspaceNeon)
-                                Text(dates.format(Date(route.lastSeen)), style = MaterialTheme.typography.labelMedium)
-                            }
+                else -> {
+                    current.take(10).forEach { route ->
+                        RecordedRouteRow(route, dates) { selected = route }
+                    }
+                    if (current.size > 10) {
+                        TextButton(onClick = { showsAll = true }) {
+                            Text(stringResource(R.string.beacon_routes_show_all, current.size))
                         }
                     }
                 }
+            }
+        }
+    }
+    if (showsAll) routes?.let { current ->
+        MeshModalBottomSheet(onDismissRequest = { showsAll = false }) {
+            Text(stringResource(R.string.beacon_recorded_routes),
+                Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleLarge)
+            LazyColumn(Modifier.fillMaxWidth().fillMaxHeight(0.8f), contentPadding = PaddingValues(16.dp)) {
+                items(current) { route -> RecordedRouteRow(route, dates) { selected = route } }
             }
         }
     }
@@ -124,6 +137,17 @@ internal fun RecordedRoutesSection(source: String, target: String, region: Strin
             } else {
                 Text(stringResource(R.string.map_unavailable), Modifier.padding(16.dp))
             }
+        }
+    }
+}
+
+@Composable
+private fun RecordedRouteRow(route: BeaconRecordedRoute, dates: DateFormat, onClick: () -> Unit) {
+    TextButton(onClick = onClick) {
+        Column(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.beacon_route_hops, route.hopCount), fontFamily = MonaspaceNeon)
+            Text(route.hops.joinToString(" → ") { it.label }, fontFamily = MonaspaceNeon)
+            Text(dates.format(Date(route.lastSeen)), style = MaterialTheme.typography.labelMedium)
         }
     }
 }
