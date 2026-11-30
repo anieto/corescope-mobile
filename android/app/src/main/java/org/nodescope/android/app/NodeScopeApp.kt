@@ -779,7 +779,12 @@ internal fun AppShell(
                                     onActiveNodes = { showActiveNodes = true; selectTab(Destination.MAP) },
                                     onChannels = { selectTab(Destination.CHANNELS) },
                                     onObservers = { activeOnly -> if (activeOnly) observerActiveRequest = System.nanoTime(); selectTab(Destination.OBSERVERS) },
-                                ), selectedRegion = preferences.region, snapshotIsLoading = state.loading)
+                                ), selectedRegion = preferences.region,
+                                snapshotMatchesSelection = state.selection == AnalyzerSelection(preferences.host, preferences.region),
+                                snapshotIsLoading = state.loading, snapshotFailed = state.error != null,
+                                nodeVisionRegionControl = { RegionMenu(preferences, state, showsScope = true, onRegion = onRegion) },
+                                onNodeVisionShowAllRegions = { onRegion(null) },
+                            )
                         }
                         screen<NodeCheckRoute> { backStack ->
                             val initialKey = backStack.toRoute<NodeCheckRoute>().publicKey
@@ -1084,18 +1089,25 @@ internal fun AppShell(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun RegionMenu(preferences: AppPreferences, state: SessionState, onRegion: (String?) -> Unit) {
+private fun RegionMenu(preferences: AppPreferences, state: SessionState, showsScope: Boolean = false, onRegion: (String?) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val regions = state.snapshot?.regions.orEmpty()
     // The host's quick picks ("Central Texas", …) select several regions at once.
     val picks = org.nodescope.android.core.model.availablePicks(state.snapshot?.quickPicks.orEmpty(), regions)
     Box {
-        TextButton(onClick = { open = true }, enabled = regions.isNotEmpty() || preferences.region != null) {
+        val label: @Composable () -> Unit = {
             Text(org.nodescope.android.core.model.regionTitle(picks, preferences.region) ?: stringResource(R.string.all_regions),
                 maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        val enabled = regions.isNotEmpty() || preferences.region != null
+        if (showsScope) {
+            Button(onClick = { open = true }, enabled = enabled) { label() }
+        } else {
+            TextButton(onClick = { open = true }, enabled = enabled) { label() }
+        }
+        val options: @Composable () -> Unit = {
             DropdownMenuItem(text = { Text(stringResource(R.string.all_regions)) }, onClick = { onRegion(null); open = false })
             if (picks.isNotEmpty()) {
                 HorizontalDivider()
@@ -1108,6 +1120,22 @@ private fun RegionMenu(preferences: AppPreferences, state: SessionState, onRegio
             }
             regions.toSortedMap().forEach { (code, label) ->
                 DropdownMenuItem(text = { Text(stringResource(R.string.app_value, label, code)) }, onClick = { onRegion(code); open = false })
+            }
+        }
+        if (showsScope) {
+            if (open) {
+                ModalBottomSheet(onDismissRequest = { open = false }) {
+                    androidx.compose.foundation.lazy.LazyColumn {
+                        item {
+                            org.nodescope.android.feature.map.MenuSectionHeader(stringResource(R.string.nodevision_region_scope))
+                            options()
+                        }
+                    }
+                }
+            }
+        } else {
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                options()
             }
         }
     }

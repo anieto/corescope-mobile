@@ -114,6 +114,86 @@
         }
       }
     },
+    "Dismiss region suggestion" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar sugerencia de región"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispensar sugestão de região"
+          }
+        }
+      }
+    },
+    "More nearby nodes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más nodos cercanos"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais nós próximos"
+          }
+        }
+      }
+    },
+    "More nearby nodes in other regions" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hay más nodos cercanos en otras regiones"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Há mais nós próximos em outras regiões"
+          }
+        }
+      }
+    },
+    "Region changes apply across NodeScope." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los cambios de región se aplican en todo NodeScope."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As mudanças de região se aplicam em todo o NodeScope."
+          }
+        }
+      }
+    },
+    "Show all regions" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar todas las regiones"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar todas as regiões"
+          }
+        }
+      }
+    },
     "—" : {
       "localizations" : {
         "es" : {

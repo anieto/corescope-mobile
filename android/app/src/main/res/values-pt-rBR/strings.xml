@@ -2112,4 +2112,9 @@
         <item quantity="one">%1$s fonte</item>
         <item quantity="other">%1$s fontes</item>
     </plurals>
+    <string name="nodevision_more_nearby_compact">Mais nós próximos</string>
+    <string name="nodevision_more_nearby_regions">Há mais nós próximos em outras regiões</string>
+    <string name="nodevision_show_all_regions">Mostrar todas as regiões</string>
+    <string name="nodevision_dismiss_region_suggestion">Dispensar sugestão de região</string>
+    <string name="nodevision_region_scope">As mudanças de região se aplicam em todo o NodeScope.</string>
 </resources>

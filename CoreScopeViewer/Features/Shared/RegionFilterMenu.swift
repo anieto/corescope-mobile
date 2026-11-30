@@ -89,10 +89,13 @@ struct RegionCodeButtons: View {
 struct RegionFilterSelectionScreen: View {
     @Environment(RegionFilterStore.self) private var regionFilter
 
+    var onSelection: (() -> Void)? = nil
+
     var body: some View {
         List {
             Button {
                 regionFilter.selectedRegion = nil
+                onSelection?()
             } label: {
                 selectionLabel(title: String(localized: "Entire Network"), isSelected: regionFilter.selectedRegion == nil)
             }
@@ -103,6 +106,7 @@ struct RegionFilterSelectionScreen: View {
                     ForEach(regionFilter.availablePicks, id: \.self) { pick in
                         Button {
                             regionFilter.select(pick)
+                            onSelection?()
                         } label: {
                             selectionLabel(title: pick.name, isSelected: regionFilter.isSelected(pick))
                         }
@@ -116,6 +120,14 @@ struct RegionFilterSelectionScreen: View {
             } else {
                 Section("Regions") { regionRows }
                     .instrumentListRows()
+            }
+
+            if onSelection != nil {
+                Section {
+                    Text("Region changes apply across NodeScope.")
+                        .foregroundStyle(.secondary)
+                }
+                .instrumentListRows()
             }
         }
         .meshPageBackground()
@@ -132,6 +144,7 @@ struct RegionFilterSelectionScreen: View {
         ForEach(regionFilter.options, id: \.self) { code in
             Button {
                 regionFilter.selectedRegion = code
+                onSelection?()
             } label: {
                 selectionLabel(
                     title: regionFilter.label(for: code),

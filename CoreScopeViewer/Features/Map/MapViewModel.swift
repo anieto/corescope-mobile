@@ -118,9 +118,19 @@ final class MapViewModel {
     private var nodeLoadID = UUID()
     private var loadedNodeRegion: String?
     private var hasLoadedNodeRegion = false
+    private var nodeCatalogIsComplete = false
     private var appliedCatalogID: UUID?
     private var appliedCatalogRegion: String?
     private let staleCacheLifetime: TimeInterval = 7 * 24 * 60 * 60
+
+    func hasNodeCatalog(for region: String?, source: AnalyzerSourceSession) -> Bool {
+        apiClient?.sourceSession.id == source.id && source.isCurrent &&
+            hasLoadedNodeRegion && loadedNodeRegion == region
+    }
+
+    func hasCompleteNodeCatalog(for region: String?, source: AnalyzerSourceSession) -> Bool {
+        hasNodeCatalog(for: region, source: source) && nodeCatalogIsComplete && errorMessage == nil
+    }
 
     static func clearCachedResponses() async {
         await MapResponseCache.shared.clear()
@@ -200,6 +210,7 @@ final class MapViewModel {
             nodes = cached.value.nodes
             loadedNodeRegion = region
             hasLoadedNodeRegion = true
+            nodeCatalogIsComplete = cached.value.nodes.count >= cached.value.total
             lastUpdatedAt = cached.savedAt
             errorMessage = nil
             hadCachedNodes = true
@@ -233,6 +244,7 @@ final class MapViewModel {
             nodes = catalog.value.nodes
             loadedNodeRegion = region
             hasLoadedNodeRegion = true
+            nodeCatalogIsComplete = catalog.value.nodes.count >= catalog.value.total
             lastUpdatedAt = catalog.savedAt
             errorMessage = nil
         } catch {
@@ -303,6 +315,7 @@ final class MapViewModel {
             appliedCatalogRegion = region
             loadedNodeRegion = region
             hasLoadedNodeRegion = true
+            nodeCatalogIsComplete = true
         } else {
             guard hasLoadedNodeRegion, loadedNodeRegion == region else { return }
             baseline = nodes

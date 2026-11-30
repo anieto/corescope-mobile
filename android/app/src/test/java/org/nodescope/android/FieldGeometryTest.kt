@@ -1,6 +1,8 @@
 package org.nodescope.android
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.nodescope.android.feature.nodevision.shouldSuggestVisionRegion
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -26,6 +28,17 @@ import org.nodescope.android.core.model.FieldGeometry
 
 /** Mirrors iOS `FieldGeometryTests` and the canonical geometry-v1 fixture. */
 class FieldGeometryTest {
+    @Test fun nodeVisionRegionPromptFollowsTheCameraHeading() {
+        val north = listOf(0.0, 10.0, 350.0)
+        val outside = listOf(180.0, 200.0, 359.0)
+        assertTrue(shouldSuggestVisionRegion(north, outside, 180.0))
+        assertFalse(shouldSuggestVisionRegion(north, outside, 0.0))
+        assertFalse(shouldSuggestVisionRegion(north, outside, 90.0))
+        assertTrue(shouldSuggestVisionRegion(listOf(170.0), outside, 180.0))
+        assertFalse(shouldSuggestVisionRegion(listOf(170.0), listOf(180.0, 0.0), 180.0))
+        assertTrue(shouldSuggestVisionRegion(emptyList(), listOf(359.0), 1.0))
+    }
+
     @Test fun calculatesDistanceAndInitialBearing() {
         val austin = requireNotNull(FieldCoordinate.create(30.2672, -97.7431))
         val dallas = requireNotNull(FieldCoordinate.create(32.7767, -96.7970))

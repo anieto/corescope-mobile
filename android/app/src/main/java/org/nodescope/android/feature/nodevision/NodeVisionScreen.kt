@@ -140,6 +140,11 @@ internal fun NodeVisionScreen(
     targetRole: String? = null,
     catalog: List<MeshNode> = emptyList(),
     catalogIsLoading: Boolean = false,
+    region: String? = null,
+    regionSource: String? = null,
+    comparisonCatalog: List<MeshNode>? = null,
+    regionControl: (@Composable () -> Unit)? = null,
+    onShowAllRegions: (() -> Unit)? = null,
     loadMetadata: suspend () -> Map<String, RepeaterMetadata> = { emptyMap() },
     openLinkProfile: ((FieldCoordinate, MeshNode) -> Unit)? = null,
     nodeDetails: (@Composable (MeshNode, onDismiss: () -> Unit) -> Unit)? = null,
@@ -147,14 +152,17 @@ internal fun NodeVisionScreen(
 ) {
     val discovery = target == null
     val showsCatalogLoading = discovery && catalog.isEmpty() && catalogIsLoading
-    var inspectedKey by rememberSaveable { mutableStateOf<String?>(null) }
-    var focusedKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var inspectedKey by rememberSaveable(regionSource, region) { mutableStateOf<String?>(null) }
+    var focusedKey by rememberSaveable(regionSource, region) { mutableStateOf<String?>(null) }
+    var dismissedRegionSuggestion by rememberSaveable(regionSource, region) { mutableStateOf(false) }
     var detailedKey by rememberSaveable { mutableStateOf<String?>(null) }
     var showsNearby by rememberSaveable { mutableStateOf(false) }
+    var nearbySheetHeading by rememberSaveable { mutableStateOf<Double?>(null) }
     var showsLocationInfo by rememberSaveable { mutableStateOf(false) }
     var expandsInspection by rememberSaveable { mutableStateOf(false) }
     var repeaterMetadata by remember { mutableStateOf<Map<String, RepeaterMetadata>>(emptyMap()) }
-    LaunchedEffect(discovery) {
+    LaunchedEffect(discovery, regionSource) {
+        repeaterMetadata = emptyMap()
         if (discovery) {
             repeaterMetadata = try {
                 loadMetadata()
@@ -230,12 +238,32 @@ internal fun NodeVisionScreen(
         val localNodes = discoveryNodes.takeWhile { it.geometry.distanceMeters <= nearbyRadius }
         if (localNodes.size >= DISCOVERY_MARKER_LIMIT) localNodes else discoveryNodes.take(DISCOVERY_MARKER_LIMIT)
     }
+    val localBearings = remember(discoveryNodes, nearbyRadius) {
+        discoveryNodes.takeWhile { it.geometry.distanceMeters <= nearbyRadius }
+            .mapNotNull { it.geometry.initialBearingDegrees }
+    }
+    val outsideNearbyBearings = remember(discovery, region, reference, comparisonCatalog, catalog, repeaterMetadata, nearbyRadius) {
+        if (!discovery || region == null || reference == null || comparisonCatalog == null) emptyList() else {
+            val seen = catalog.mapTo(HashSet()) { it.publicKey.lowercase() }
+            comparisonCatalog.mapNotNull { node ->
+                val key = node.publicKey.lowercase()
+                if (key in seen || repeaterMetadata[key]?.status == "decommissioned") return@mapNotNull null
+                val coordinate = node.visionCoordinate() ?: return@mapNotNull null
+                val geometry = FieldGeometry.geometry(reference, coordinate)
+                geometry.initialBearingDegrees?.takeIf { geometry.distanceMeters <= nearbyRadius && seen.add(key) }
+            }
+        }
+    }
     val near = geometry?.let { it.distanceMeters <= maxOf(5.0, (fix?.accuracy?.toDouble() ?: 0.0)) } ?: false
     val heading = readings.heading?.takeIf { now - it.receivedAt <= 2_000 }
     val declination = fix?.let {
         GeomagneticField(it.latitude.toFloat(), it.longitude.toFloat(), it.altitude.toFloat(), it.time).declination
     }
     val trueHeading = if (heading != null && declination != null) heading.degrees + declination else null
+    val suggestionHeading = if (showsNearby) nearbySheetHeading else trueHeading
+    val showRegionSuggestion = suggestionHeading != null && !dismissedRegionSuggestion && onShowAllRegions != null &&
+        shouldSuggestVisionRegion(localBearings, outsideNearbyBearings, suggestionHeading)
+
 
     val spotlightPoint = visionTarget?.let { VisionTerrainPoint(focusedNode?.publicKey.orEmpty().lowercase(), it) }
     val terrain = remember(context) {
@@ -524,6 +552,10 @@ internal fun NodeVisionScreen(
                                 tint = MaterialTheme.colorScheme.primary)
                         }
                     }
+                    if (discovery && regionControl != null) {
+                        Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                            .padding(start = 16.dp, end = 16.dp, bottom = 4.dp)) { regionControl() }
+                    }
                     if (showCamera && trueHeading != null && tangent != null && projection != null) {
                         Box(Modifier.fillMaxWidth().height(34.dp)) {
                             repeat(80) { tick ->
@@ -726,8 +758,25 @@ internal fun NodeVisionScreen(
                         Text(stringResource(status), Modifier.background(surface, MaterialTheme.shapes.small).padding(8.dp),
                             style = MaterialTheme.typography.bodySmall)
                     }
+                    if (showRegionSuggestion && inspectedNode == null && onShowAllRegions != null) {
+                        Surface(shape = MaterialTheme.shapes.extraLarge, color = surface, border = overlayBorder) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(onClick = onShowAllRegions) {
+                                    Text(stringResource(R.string.nodevision_more_nearby_compact),
+                                        style = MaterialTheme.typography.labelMedium)
+                                }
+                                IconButton(onClick = { dismissedRegionSuggestion = true }) {
+                                    Icon(Icons.Default.Close, stringResource(R.string.nodevision_dismiss_region_suggestion),
+                                        Modifier.size(16.dp))
+                                }
+                            }
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton(onClick = { showsNearby = true }) { Text(stringResource(R.string.nodevision_nearby)) }
+                        FilledTonalButton(onClick = {
+                            nearbySheetHeading = trueHeading
+                            showsNearby = true
+                        }) { Text(stringResource(R.string.nodevision_nearby)) }
                         if (focusedKey != null) {
                             FilledTonalButton(onClick = { focusedKey = null }) { Text(stringResource(R.string.nodevision_clear_focus)) }
                         }
@@ -763,6 +812,9 @@ internal fun NodeVisionScreen(
                         else -> R.string.nodevision_nearby_range_km
                     }), Modifier.padding(horizontal = 20.dp),
                         style = MaterialTheme.typography.bodyMedium)
+                    if (showRegionSuggestion && onShowAllRegions != null) {
+                        VisionRegionSuggestion(onShowAllRegions) { dismissedRegionSuggestion = true }
+                    }
                     if (nearby.isEmpty()) {
                         Text(stringResource(if (showsCatalogLoading) R.string.nodevision_loading_nodes
                             else if (!locationGranted) R.string.nodevision_location_denied
@@ -834,6 +886,31 @@ internal fun NodeVisionScreen(
             }
         }
     }
+}
+
+@Composable
+private fun VisionRegionSuggestion(onShowAll: () -> Unit, onDismiss: () -> Unit) {
+    Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.nodevision_more_nearby_regions), Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium)
+            IconButton(onClick = onDismiss) {
+                Icon(Icons.Default.Close, stringResource(R.string.nodevision_dismiss_region_suggestion))
+            }
+        }
+        TextButton(onClick = onShowAll) { Text(stringResource(R.string.nodevision_show_all_regions)) }
+    }
+}
+
+internal fun shouldSuggestVisionRegion(local: List<Double>, outside: List<Double>, heading: Double): Boolean {
+    fun ahead(bearing: Double): Boolean {
+        val angle = FieldGeometry.relativeHeadingRotation(bearing, heading) ?: return false
+        return angle <= 45 || angle >= 315
+    }
+    val localCount = local.asSequence().filter(::ahead).take(3).count()
+    if (localCount >= 3) return false
+    val minimumAdditions = if (localCount == 0) 1 else 2
+    return outside.asSequence().filter(::ahead).take(minimumAdditions).count() == minimumAdditions
 }
 
 private data class NearbyVisionNode(val node: MeshNode, val geometry: FieldGeometryResult)

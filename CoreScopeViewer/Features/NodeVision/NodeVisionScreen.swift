@@ -10,8 +10,13 @@ struct NodeVisionScreen: View {
     private let initialRepeaterKey: String?
     private let initialRole: String?
     private let catalog: [MeshNode]
-    private let discoveryRegion: String?
+    @Environment(RegionFilterStore.self) private var regionFilter
+    private var discoveryRegion: String? { isDiscovery ? regionFilter.selectedRegion : nil }
+    @State private var dismissedRegionSuggestion = false
     private let catalogIsLoading: Bool
+    private let catalogIsReady: Bool
+    @State private var outsideNearbyBearings: [Double] = []
+    @State private var nearbySheetHeading: Double?
     @State private var regionalCatalogIsLoading = true
 
     private var showsCatalogLoading: Bool {
@@ -19,14 +24,28 @@ struct NodeVisionScreen: View {
             (discoveryRegion == nil ? catalogIsLoading : regionalCatalogIsLoading)
     }
     @State private var regionalCatalog = MapViewModel()
+    private var regionalCatalogReady: Bool {
+        regionalCatalog.hasNodeCatalog(for: discoveryRegion, source: settings.sourceSession)
+    }
     private var discoveryCatalog: [MeshNode] {
-        discoveryRegion == nil ? catalog : regionalCatalog.nodes
+        discoveryRegion == nil ? catalog : (regionalCatalogReady ? regionalCatalog.nodes : [])
+    }
+    private var canCompareRegions: Bool {
+        discoveryRegion != nil && catalogIsReady && !regionalCatalogIsLoading &&
+            regionalCatalog.hasCompleteNodeCatalog(for: discoveryRegion, source: settings.sourceSession)
+    }
+    private func showsRegionSuggestion(heading: Double?) -> Bool {
+        guard canCompareRegions, !dismissedRegionSuggestion, let heading else { return false }
+        let localBearings = discoveryNodes.prefix { $0.geometry.distanceMeters <= nearbyRadiusMeters }
+            .compactMap(\.geometry.initialBearingDegrees)
+        return NodeVisionRegionComparison.shouldSuggest(local: localBearings, outside: outsideNearbyBearings, heading: heading)
     }
     @State private var focusedNode: MeshNode?
     @State private var inspectedNode: MeshNode?
     @State private var detailedNode: MeshNode?
     @State private var linkProfileSeed: LinkProfileScreen.NodeVisionSeed?
     @State private var showsNearby = false
+    @State private var showsRegionPicker = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var discoveryNodes: [NearbyNode] = []
     @State private var expandsInspection = false
@@ -35,15 +54,15 @@ struct NodeVisionScreen: View {
     @State private var showsDiagnostics = false
     #endif
 
-    init(name: String? = nil, target: FieldCoordinate? = nil, repeaterKey: String? = nil, role: String? = nil, catalog: [MeshNode] = [], discoveryRegion: String? = nil,
-         catalogIsLoading: Bool = false) {
+    init(name: String? = nil, target: FieldCoordinate? = nil, repeaterKey: String? = nil, role: String? = nil, catalog: [MeshNode] = [],
+         catalogIsLoading: Bool = false, catalogIsReady: Bool = false) {
         initialName = name
         initialTarget = target
         initialRepeaterKey = repeaterKey
         initialRole = role
         self.catalog = catalog
-        self.discoveryRegion = discoveryRegion
         self.catalogIsLoading = catalogIsLoading
+        self.catalogIsReady = catalogIsReady
     }
 
     private var isDiscovery: Bool { initialTarget == nil }
@@ -160,6 +179,16 @@ struct NodeVisionScreen: View {
                 }
             }
         }
+        .sheet(isPresented: $showsRegionPicker) {
+            NavigationStack {
+                RegionFilterSelectionScreen(onSelection: { showsRegionPicker = false })
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Cancel") { showsRegionPicker = false }
+                        }
+                    }
+            }
+        }
         .sheet(isPresented: $showsNearby) {
             NavigationStack {
                 List {
@@ -169,6 +198,9 @@ struct NodeVisionScreen: View {
                         } else if nearbyNodes.isEmpty {
                             Text(location.sample == nil ? "Waiting for location…" : "No nearby nodes found.")
                                 .foregroundStyle(.secondary)
+                        }
+                        if showsRegionSuggestion(heading: nearbySheetHeading) {
+                            regionSuggestion
                         }
                         ForEach(nearbyNodes, id: \.node.publicKey) { item in
                             Button {
@@ -257,13 +289,28 @@ struct NodeVisionScreen: View {
             }
         }
         .onChange(of: location.sample, initial: true) { refreshDiscoveryNodes() }
-        .task(id: settings.sourceSession.id) {
+        .task(id: DiscoveryScope(source: settings.sourceSession.id, region: discoveryRegion)) {
             guard isDiscovery, let discoveryRegion else { return }
             regionalCatalogIsLoading = true
             defer { if !Task.isCancelled { regionalCatalogIsLoading = false } }
             regionalCatalog.configure(settings: settings)
             await regionalCatalog.loadNodes(region: discoveryRegion)
         }
+        .onChange(of: discoveryRegion) {
+            dismissedRegionSuggestion = false
+            focusedNode = nil
+            inspectedNode = nil
+            refreshDiscoveryNodes()
+        }
+        .onChange(of: settings.sourceSession.id) {
+            dismissedRegionSuggestion = false
+            focusedNode = nil
+            inspectedNode = nil
+            refreshDiscoveryNodes()
+        }
+        .onChange(of: catalog) { refreshRegionSuggestion() }
+        .onChange(of: canCompareRegions) { refreshRegionSuggestion() }
+        .onChange(of: nearbyRadiusMeters) { refreshRegionSuggestion() }
         .onChange(of: discoveryCatalog) {
             if let key = focusedNode?.publicKey,
                let updated = discoveryCatalog.first(where: { $0.publicKey == key }) {
@@ -290,7 +337,7 @@ struct NodeVisionScreen: View {
     }
 
     private var showsLiveCamera: Bool {
-        scenePhase == .active && !showsNearby && !showsLocationInfo &&
+        scenePhase == .active && !showsNearby && !showsRegionPicker && !showsLocationInfo &&
             detailedNode == nil && linkProfileSeed == nil
     }
 
@@ -437,6 +484,19 @@ struct NodeVisionScreen: View {
                             }
                             .padding(.leading, max(16, insets.leading))
                             .padding(.trailing, max(8, insets.trailing))
+                            if isDiscovery {
+                                Button { showsRegionPicker = true } label: {
+                                    Label(regionFilter.selectionTitle ?? String(localized: "All Regions"),
+                                          systemImage: "line.3.horizontal.decrease.circle")
+                                        .font(.subheadline.weight(.semibold))
+                                        .lineLimit(1)
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .tint(NodeScopeStyle.signal)
+                                .padding(.horizontal, max(16, insets.leading, insets.trailing))
+                                .padding(.bottom, 6)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
                             if cameraAvailable, let heading, let tangent {
                                 compass(heading: heading.trueHeadingDegrees, tangent: tangent, width: pane.size.width)
                             }
@@ -580,8 +640,16 @@ struct NodeVisionScreen: View {
                                 .padding(.bottom, insets.bottom + 8)
                             }
                             if isDiscovery {
+                                if fix != nil && showsRegionSuggestion(heading: heading?.trueHeadingDegrees) && inspectedNode == nil {
+                                    compactRegionSuggestion
+                                        .padding(.horizontal, max(16, insets.leading, insets.trailing))
+                                        .padding(.bottom, 8)
+                                }
                                 HStack(spacing: 10) {
-                                    cameraControl(action: { showsNearby = true }) {
+                                    cameraControl(action: {
+                                        nearbySheetHeading = fix == nil ? nil : heading?.trueHeadingDegrees
+                                        showsNearby = true
+                                    }) {
                                         Label("Nearby", systemImage: "list.bullet")
                                     }
                                     if focusedNode != nil {
@@ -617,12 +685,77 @@ struct NodeVisionScreen: View {
         }
     }
 
+    private struct DiscoveryScope: Hashable {
+        let source: UUID
+        let region: String?
+    }
+
+    private var compactRegionSuggestion: some View {
+        HStack(spacing: 0) {
+            Button { regionFilter.selectedRegion = nil } label: {
+                Text("More nearby nodes")
+                    .font(.footnote.weight(.semibold))
+                    .padding(.leading, 14)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityHint("Show all regions")
+
+            Button { dismissedRegionSuggestion = true } label: {
+                Image(systemName: "xmark")
+                    .font(.caption.weight(.semibold))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Dismiss region suggestion")
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(overlayInk)
+        .background { overlaySurface(Capsule()) }
+    }
+
+    private var regionSuggestion: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .top) {
+                Text("More nearby nodes in other regions")
+                    .font(.subheadline)
+                Spacer(minLength: 4)
+                Button { dismissedRegionSuggestion = true } label: {
+                    Image(systemName: "xmark")
+                        .frame(minWidth: 44, minHeight: 44)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Dismiss region suggestion")
+            }
+            Button("Show all regions") { regionFilter.selectedRegion = nil }
+                .buttonStyle(.bordered)
+        }
+    }
+
+    private func refreshRegionSuggestion() {
+        guard canCompareRegions, let fix = location.sample else {
+            outsideNearbyBearings = []
+            return
+        }
+        var seen = Set(discoveryCatalog.map { $0.publicKey.lowercased() })
+        outsideNearbyBearings = catalog.compactMap { node in
+            let key = node.publicKey.lowercased()
+            guard !seen.contains(key), repeaterMetadata[node.publicKey]?.status != "decommissioned",
+                  let coordinate = FieldCatalogItem.node(node).coordinate else { return nil }
+            let geometry = FieldGeometry.geometry(from: fix.coordinate, to: coordinate)
+            guard geometry.distanceMeters <= nearbyRadiusMeters, let bearing = geometry.initialBearingDegrees else { return nil }
+            seen.insert(key)
+            return bearing
+        }
+    }
+
     private struct NearbyNode {
         let node: MeshNode
         let geometry: FieldGeometryResult
     }
 
     private func refreshDiscoveryNodes() {
+        defer { refreshRegionSuggestion() }
         guard isDiscovery, let fix = location.sample else {
             discoveryNodes = []
             return
@@ -1364,4 +1497,20 @@ func stableVisionAltitude(previous: Double?, current: Double?, distance: Double?
 func discoveryMarkerY(projectedY: CGFloat, paneHeight: CGFloat, minimumY: CGFloat, maximumY: CGFloat) -> CGFloat? {
     guard (-24...(paneHeight + 24)).contains(projectedY) else { return nil }
     return min(max(projectedY, minimumY), maximumY)
+}
+
+
+enum NodeVisionRegionComparison {
+    static func shouldSuggest(local: [Double], outside: [Double], heading: Double) -> Bool {
+        func ahead(_ bearing: Double) -> Bool {
+            guard let angle = FieldGeometry.relativeHeadingRotation(
+                trueBearingDegrees: bearing, deviceTrueHeadingDegrees: heading
+            ) else { return false }
+            return angle <= 45 || angle >= 315
+        }
+        let localCount = local.lazy.filter(ahead).prefix(3).count
+        guard localCount < 3 else { return false }
+        let minimumAdditions = localCount == 0 ? 1 : 2
+        return outside.lazy.filter(ahead).prefix(minimumAdditions).count == minimumAdditions
+    }
 }

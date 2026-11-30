@@ -153,9 +153,10 @@ struct ExploreScreen: View {
             .keyboardCommand(.search) { isSearchPresented = true }
             .toolbar(.hidden, for: .navigationBar)
             .fullScreenCover(isPresented: $showsNodeVision) {
-                NodeVisionScreen(catalog: nodeViewModel.nodes, discoveryRegion: regionFilter.selectedRegion,
-                                 catalogIsLoading: !initialNodeLoadFinished || nodeViewModel.isLoading)
-                    .id(regionFilter.selectedRegion)
+                NodeVisionScreen(catalog: nodeViewModel.nodes,
+                                 catalogIsLoading: !initialNodeLoadFinished || nodeViewModel.isLoading,
+                                 catalogIsReady: nodeViewModel.hasNodeCatalog(for: nil, source: settings.sourceSession)
+                                    && nodeViewModel.errorMessage == nil)
             }
             .navigationDestination(for: MeshNode.self) { node in
                 NodeDetailScreen(node: node)

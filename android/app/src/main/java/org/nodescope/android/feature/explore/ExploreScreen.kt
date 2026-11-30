@@ -94,7 +94,10 @@ private fun <T> Loaded<String, T>.valueFor(host: String): T? = value.takeIf { ke
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExploreScreen(model: ExploreViewModel?, host: String, snapshot: AnalyzerSnapshot?, feed: LiveFeedState, library: NodeLibrary,
-    monitored: List<MonitoredChannel>, actions: ExploreActions, selectedRegion: String? = null, snapshotIsLoading: Boolean = false) {
+    monitored: List<MonitoredChannel>, actions: ExploreActions, selectedRegion: String? = null,
+    snapshotIsLoading: Boolean = false, snapshotMatchesSelection: Boolean = false, snapshotFailed: Boolean = false,
+    nodeVisionRegionControl: (@Composable () -> Unit)? = null, onNodeVisionShowAllRegions: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     val now = rememberNow()
     val nodesState = model?.nodes?.state?.collectAsStateWithLifecycle()?.value
@@ -105,10 +108,24 @@ fun ExploreScreen(model: ExploreViewModel?, host: String, snapshot: AnalyzerSnap
     val nodes = nodesState?.valueFor(host) ?: snapshot?.nodes.orEmpty()
     var showsNodeVision by rememberSaveable(host) { mutableStateOf(false) }
     if (showsNodeVision) {
+        val selectedSnapshot = snapshot?.takeIf { snapshotMatchesSelection }
+        val selectedCatalog = selectedSnapshot?.let {
+            org.nodescope.android.core.network.beaconMapNodes(it.nodes, feed.beacon, selectedRegion)
+        }
+        val allNodes = nodesState?.valueFor(host)
         NodeVisionScreen(
-            catalog = if (selectedRegion == null) nodes else
-                org.nodescope.android.core.network.beaconMapNodes(snapshot?.nodes.orEmpty(), feed.beacon, selectedRegion),
-            catalogIsLoading = snapshotIsLoading || (selectedRegion == null && nodesState?.loading == true),
+            catalog = if (selectedRegion == null) allNodes ?: selectedCatalog.orEmpty() else selectedCatalog.orEmpty(),
+            catalogIsLoading = !snapshotMatchesSelection || snapshotIsLoading ||
+                (selectedRegion == null && nodesState?.loading == true),
+            region = selectedRegion,
+            regionSource = host,
+            comparisonCatalog = allNodes?.takeIf {
+                selectedRegion != null && selectedSnapshot != null &&
+                    selectedSnapshot.nodes.size >= selectedSnapshot.total && !snapshotIsLoading && !snapshotFailed &&
+                    nodesState.error == null && !nodesState.loading && feed.beacon?.metadataNeedsRecovery != true
+            },
+            regionControl = nodeVisionRegionControl,
+            onShowAllRegions = onNodeVisionShowAllRegions,
             loadMetadata = { model?.repeaterMetadata(host).orEmpty() },
             openLinkProfile = actions.onNodeVisionLinkProfile,
             nodeDetails = actions.nodeVisionDetails,

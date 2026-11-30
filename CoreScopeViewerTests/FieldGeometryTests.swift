@@ -5,6 +5,17 @@ import Testing
 
 /// Mirrors Android's `FieldGeometryTest` and the canonical geometry-v1 fixture.
 struct FieldGeometryTests {
+    @Test func nodeVisionRegionPromptFollowsTheCameraHeading() {
+        let north = [0.0, 10, 350]
+        let outside = [180.0, 200, 359]
+        #expect(NodeVisionRegionComparison.shouldSuggest(local: north, outside: outside, heading: 180))
+        #expect(!NodeVisionRegionComparison.shouldSuggest(local: north, outside: outside, heading: 0))
+        #expect(!NodeVisionRegionComparison.shouldSuggest(local: north, outside: outside, heading: 90))
+        #expect(NodeVisionRegionComparison.shouldSuggest(local: [170], outside: outside, heading: 180))
+        #expect(!NodeVisionRegionComparison.shouldSuggest(local: [170], outside: [180, 0], heading: 180))
+        #expect(NodeVisionRegionComparison.shouldSuggest(local: [], outside: [359], heading: 1))
+    }
+
     @Test func calculatesDistanceAndInitialBearing() throws {
         let austin = try #require(FieldCoordinate(latitude: 30.2672, longitude: -97.7431))
         let dallas = try #require(FieldCoordinate(latitude: 32.7767, longitude: -96.7970))

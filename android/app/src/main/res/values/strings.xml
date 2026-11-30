@@ -2098,4 +2098,9 @@
         <item quantity="one">%1$s source</item>
         <item quantity="other">%1$s sources</item>
     </plurals>
+    <string name="nodevision_more_nearby_compact">More nearby nodes</string>
+    <string name="nodevision_more_nearby_regions">More nearby nodes in other regions</string>
+    <string name="nodevision_show_all_regions">Show all regions</string>
+    <string name="nodevision_dismiss_region_suggestion">Dismiss region suggestion</string>
+    <string name="nodevision_region_scope">Region changes apply across NodeScope.</string>
 </resources>
