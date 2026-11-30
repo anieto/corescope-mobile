@@ -121,8 +121,10 @@ import org.nodescope.android.core.model.FieldCoordinate
 import org.nodescope.android.core.model.FieldGeometry
 import org.nodescope.android.core.model.FieldGeometryResult
 import kotlin.math.abs
+import kotlin.math.atan
 import kotlin.math.atan2
 import kotlin.math.hypot
+import kotlin.math.tan
 
 private val locationPermissions = arrayOf(
     Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION,
@@ -225,7 +227,8 @@ internal fun NodeVisionScreen(
     }
     val nearbyRadius = if (distanceUnit.usesMiles) 16_093.44 else 10_000.0
     val nearby = remember(discoveryNodes, nearbyRadius) {
-        discoveryNodes.takeWhile { it.geometry.distanceMeters <= nearbyRadius }
+        val localNodes = discoveryNodes.takeWhile { it.geometry.distanceMeters <= nearbyRadius }
+        if (localNodes.size >= DISCOVERY_MARKER_LIMIT) localNodes else discoveryNodes.take(DISCOVERY_MARKER_LIMIT)
     }
     val near = geometry?.let { it.distanceMeters <= maxOf(5.0, (fix?.accuracy?.toDouble() ?: 0.0)) } ?: false
     val heading = readings.heading?.takeIf { now - it.receivedAt <= 2_000 }
@@ -235,17 +238,10 @@ internal fun NodeVisionScreen(
     val trueHeading = if (heading != null && declination != null) heading.degrees + declination else null
 
     val spotlightPoint = visionTarget?.let { VisionTerrainPoint(focusedNode?.publicKey.orEmpty().lowercase(), it) }
-    val terrainPoints = remember(nearby, spotlightPoint) {
-        buildSet {
-            nearby.mapNotNullTo(this) { it.node.terrainPoint() }
-            spotlightPoint?.let { add(it) }
-        }
-    }
     val terrain = remember(context) {
         VisionTerrainCache(LinkTerrainProvider(File(context.cacheDir, "nodevision-elevation.json")))
     }
     var ground by remember(terrain) { mutableStateOf<Map<VisionTerrainPoint, Double>>(emptyMap()) }
-    LaunchedEffect(terrain, terrainPoints) { ground = terrain.resolve(terrainPoints) }
     val antennaElevation = spotlightPoint?.let(ground::get)?.plus(visionHeight.meters)
 
     var altitude by remember { mutableStateOf<VisionAltitude?>(null) }
@@ -342,7 +338,19 @@ internal fun NodeVisionScreen(
             val targetElevation = antennaElevation
             val phoneAltitude = altitude?.takeIf { now - it.fixTime <= 3_000 }
             val nearDistance = maxOf(5.0, fix?.accuracy?.toDouble() ?: 0.0)
-            val distances = nearby.map { it.geometry.distanceMeters } + listOfNotNull(geometry?.distanceMeters)
+            val viewfinder = remember(showCamera, discoveryNodes, focusedKey, nearDistance, trueHeading, projection, paneWidth) {
+                if (showCamera && trueHeading != null && projection != null) {
+                    viewfinderCandidates(discoveryNodes, focusedKey, nearDistance, trueHeading, projection, paneWidth.value.toDouble())
+                } else ViewfinderCandidates(emptyList(), emptyList())
+            }
+            val terrainPoints = remember(viewfinder.preload, spotlightPoint) {
+                buildSet {
+                    viewfinder.preload.mapNotNullTo(this) { it.node.terrainPoint() }
+                    spotlightPoint?.let { add(it) }
+                }
+            }
+            LaunchedEffect(terrain, terrainPoints) { ground = terrain.resolve(terrainPoints) }
+            val distances = viewfinder.visible.map { it.nearby.geometry.distanceMeters } + listOfNotNull(geometry?.distanceMeters)
             val closestDistance = distances.filter { it > nearDistance }.minOrNull()
             val stableAltitude = stableVisionAltitude(displayedAltitude, phoneAltitude?.meters, closestDistance)
             SideEffect { displayedAltitude = stableAltitude }
@@ -372,8 +380,7 @@ internal fun NodeVisionScreen(
             val markerVisible = markerOffset != null && showCamera && offset != null && !offscreen && verticalEdge == null
             val discoveryMarkers = if (discovery && showCamera && fix != null && projection != null &&
                 trueHeading != null && heading != null && verticalTangent != null && maximumY >= minimumY) {
-                discoveryMarkers(discoveryNodes, inspectedKey, focusedKey, fix.accuracy.toDouble(),
-                    trueHeading, projection, paneWidth.value.toDouble(), maxHeight.value.toDouble(),
+                discoveryMarkers(viewfinder.visible, inspectedKey, projection, maxHeight.value.toDouble(),
                     heading.pitch, mode,
                     antenna = { node ->
                         val height = visionAntennaHeight(node.role,
@@ -749,8 +756,12 @@ internal fun NodeVisionScreen(
                 ModalBottomSheet(onDismissRequest = { showsNearby = false }) {
                     Text(stringResource(R.string.nodevision_nearby), Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                         style = MaterialTheme.typography.titleLarge)
-                    Text(stringResource(if (distanceUnit.usesMiles) R.string.nodevision_nearby_range_miles
-                        else R.string.nodevision_nearby_range_km), Modifier.padding(horizontal = 20.dp),
+                    Text(stringResource(when {
+                        (nearby.lastOrNull()?.geometry?.distanceMeters ?: 0.0) > nearbyRadius ->
+                            R.string.nodevision_nearby_closest
+                        distanceUnit.usesMiles -> R.string.nodevision_nearby_range_miles
+                        else -> R.string.nodevision_nearby_range_km
+                    }), Modifier.padding(horizontal = 20.dp),
                         style = MaterialTheme.typography.bodyMedium)
                     if (nearby.isEmpty()) {
                         Text(stringResource(if (showsCatalogLoading) R.string.nodevision_loading_nodes
@@ -842,13 +853,57 @@ private data class DiscoveryMarker(
     val node: MeshNode, val distance: Double, val x: Double, val y: Double, val width: Double, val tier: Int, val approximate: Boolean,
 )
 
+private const val DISCOVERY_MARKER_LIMIT = 5
+private val elevationPreloadMargin = Math.toRadians(15.0)
+
+private data class ViewfinderCandidate(val nearby: NearbyVisionNode, val x: Double, val width: Double, val tier: Int)
+
+private data class ViewfinderCandidates(val visible: List<ViewfinderCandidate>, val preload: List<NearbyVisionNode>)
+
+private fun viewfinderCandidates(
+    nodes: List<NearbyVisionNode>, focusedKey: String?, nearDistance: Double,
+    heading: Double, projection: VisionOptics, paneWidth: Double,
+): ViewfinderCandidates {
+    val tangent = projection.halfWidthTangent
+    if (paneWidth <= 0 || tangent <= 0) return ViewfinderCandidates(emptyList(), emptyList())
+    val leftPreloadEdge = atan(-2 * projection.centerX * tangent) - elevationPreloadMargin
+    val rightPreloadEdge = atan(2 * (1 - projection.centerX) * tangent) + elevationPreloadMargin
+    val visible = mutableListOf<ViewfinderCandidate>()
+    val leftPreload = mutableListOf<NearbyVisionNode>()
+    val rightPreload = mutableListOf<NearbyVisionNode>()
+    for (candidate in nodes) {
+        val distance = candidate.geometry.distanceMeters
+        if (candidate.node.publicKey == focusedKey || distance <= nearDistance) continue
+        val bearing = candidate.geometry.initialBearingDegrees ?: continue
+        val clockwise = FieldGeometry.relativeHeadingRotation(bearing, heading) ?: continue
+        val angle = Math.toRadians(if (clockwise > 180) clockwise - 360 else clockwise)
+        if (angle !in leftPreloadEdge..rightPreloadEdge) continue
+
+        val tier = visionMarkerTier(distance)
+        val width = visionMarkerWidth(tier)
+        val halfWidth = width / 2 + 5
+        val leftEdge = atan(2 * (halfWidth / paneWidth - projection.centerX) * tangent)
+        val rightEdge = atan(2 * (1 - halfWidth / paneWidth - projection.centerX) * tangent)
+        when {
+            angle < leftEdge -> if (leftPreload.size < DISCOVERY_MARKER_LIMIT) leftPreload.add(candidate)
+            angle > rightEdge -> if (rightPreload.size < DISCOVERY_MARKER_LIMIT) rightPreload.add(candidate)
+            visible.size < DISCOVERY_MARKER_LIMIT -> {
+                val x = paneWidth * (projection.centerX + tan(angle) / (2 * tangent))
+                visible.add(ViewfinderCandidate(candidate, x, width, tier))
+            }
+        }
+        if (visible.size == DISCOVERY_MARKER_LIMIT && leftPreload.size == DISCOVERY_MARKER_LIMIT &&
+            rightPreload.size == DISCOVERY_MARKER_LIMIT) break
+    }
+    return ViewfinderCandidates(visible, visible.map { it.nearby } + leftPreload + rightPreload)
+}
+
 private fun discoveryMarkers(
-    nearby: List<NearbyVisionNode>, inspectedKey: String?, focusedKey: String?, horizontalAccuracy: Double,
-    heading: Double, projection: VisionOptics, paneWidth: Double, paneHeight: Double,
+    candidates: List<ViewfinderCandidate>, inspectedKey: String?, projection: VisionOptics, paneHeight: Double,
     pitch: Double, mode: VisionElevationMode, antenna: (MeshNode) -> Pair<Double?, VisionAntennaHeight>,
     focusedX: Double?, focusedY: Double, focusedWidth: Double, minimumY: Double, maximumY: Double,
 ): List<DiscoveryMarker> {
-    val available = if (focusedX == null) 5 else 4
+    val available = DISCOVERY_MARKER_LIMIT - if (focusedX == null) 0 else 1
     data class Bounds(val left: Double, val right: Double, val top: Double, val bottom: Double) {
         fun overlaps(other: Bounds): Boolean =
             left < other.right && right > other.left && top < other.bottom && bottom > other.top
@@ -859,17 +914,10 @@ private fun discoveryMarkers(
         occupied.add(Bounds(focusedX - focusedWidth / 2, focusedX + focusedWidth / 2, focusedY - 88, focusedY))
     }
     val markers = mutableListOf<DiscoveryMarker>()
-    fun place(candidate: NearbyVisionNode) {
-        if (markers.size == available || candidate.node.publicKey == focusedKey ||
-            candidate.geometry.distanceMeters <= maxOf(5.0, horizontalAccuracy)) return
-        val bearing = candidate.geometry.initialBearingDegrees ?: return
-        val offset = FieldGeometry.cameraHorizontalOffset(bearing, heading, projection.halfWidthTangent) ?: return
-        val x = paneWidth * (projection.centerX + offset / 2)
-        val tier = visionMarkerTier(candidate.geometry.distanceMeters)
-        val width = visionMarkerWidth(tier)
+    fun place(projected: ViewfinderCandidate) {
+        val (candidate, x, width, tier) = projected
         val left = x - width / 2 - 5
         val right = x + width / 2 + 5
-        if (left < 0 || right > paneWidth) return
         val (elevation, height) = antenna(candidate.node)
         val distance = candidate.geometry.distanceMeters
         val vertical = mode.offset(distance, elevation, pitch, projection.halfHeightTangent) ?: return
@@ -887,10 +935,10 @@ private fun discoveryMarkers(
             break
         }
     }
-    nearby.firstOrNull { it.node.publicKey == inspectedKey }?.let(::place)
-    for (candidate in nearby) {
+    candidates.firstOrNull { it.nearby.node.publicKey == inspectedKey }?.let(::place)
+    for (candidate in candidates) {
         if (markers.size == available) break
-        if (candidate.node.publicKey != inspectedKey) place(candidate)
+        if (candidate.nearby.node.publicKey != inspectedKey) place(candidate)
     }
     return markers
 }

@@ -247,18 +247,34 @@ fun NodeDetailScreen(
     }
     val repeaterClient = org.nodescope.android.feature.explore.rememberRepeaterManagementClient(host, coreScopeUrl != null)
     var manageRepeater by remember(coreScopeUrl) { mutableStateOf(false) }
-    if (manageRepeater && repeaterClient != null) {
+    var canManageRepeater by remember(coreScopeUrl, repeaterClient) { mutableStateOf(false) }
+    var repeaterActionsRevision by remember(coreScopeUrl) { mutableIntStateOf(0) }
+    LifecycleResumeEffect(coreScopeUrl, repeaterClient, repeaterActionsRevision) {
+        val lookup = scope.launch {
+            canManageRepeater = if (repeaterClient == null) false else try {
+                val details = repeaterClient.repeaterDetails(publicKey)
+                details.claimedByMe && details.canEdit
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            }
+        }
+        onPauseOrDispose { lookup.cancel() }
+    }
+    if (manageRepeater && canManageRepeater && repeaterClient != null) {
         org.nodescope.android.feature.explore.AccountRepeaterManagementDialog(
             repeaterClient, publicKey, node?.displayName ?: publicKey,
         ) {
             manageRepeater = false
+            repeaterActionsRevision++
             if (model != null) scope.launch { metadata.value = model.repeaterMetadata(host, publicKey, force = true) }
         }
     }
     var canClaim by remember(coreScopeUrl) { mutableStateOf(false) }
     var confirmClaim by remember(coreScopeUrl) { mutableStateOf(false) }
     val uri = LocalUriHandler.current
-    LifecycleResumeEffect(coreScopeUrl, model) {
+    LifecycleResumeEffect(coreScopeUrl, model, repeaterActionsRevision) {
         val lookup = scope.launch {
             val wasUnclaimed = canClaim
             canClaim = false
@@ -327,7 +343,7 @@ fun NodeDetailScreen(
             }
         }
         metadata.value?.let { item(key = "repeater-metadata:$host:$publicKey") { RepeaterMetadataCard(it, coreScopeUrl) } }
-        if (repeaterClient != null) item {
+        if (canManageRepeater && repeaterClient != null) item {
             Button(onClick = { manageRepeater = true }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.repeater_manage))
             }

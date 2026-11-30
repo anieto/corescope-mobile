@@ -276,18 +276,13 @@ struct NodeDetailScreen: View {
             Text("Only claim repeaters you run and maintain. Site admins can remove an incorrect claim. Sign in to CoreScope and choose Claim to finish.")
         }
         .task(id: coreScopeRepeaterURL) {
-            repeaterClient = nil
-            if let url = coreScopeRepeaterURL,
-               let client = try? CoreScopeAccountClient.restoredRepeaterClient(settings: settings),
-               (try? await client.supportsRepeaterManagement()) == true,
-               url == coreScopeRepeaterURL, !Task.isCancelled {
-                repeaterClient = client
-            } else {
-                await refreshRepeaterClaim()
-            }
+            await refreshRepeaterActions()
         }
         .sheet(isPresented: $showsRepeaterManagement, onDismiss: {
-            Task { await refreshRepeaterMetadata(force: true) }
+            Task {
+                await refreshRepeaterActions()
+                await refreshRepeaterMetadata(force: true)
+            }
         }) {
             if let repeaterClient {
                 AccountRepeaterManagementSheet(client: repeaterClient, publicKey: displayedNode.publicKey,
@@ -296,7 +291,7 @@ struct NodeDetailScreen: View {
         }
         .sheet(item: $browserLink, onDismiss: {
             Task {
-                await refreshRepeaterClaim()
+                await refreshRepeaterActions()
                 await refreshRepeaterMetadata(force: true)
             }
         }) { link in
@@ -323,6 +318,26 @@ struct NodeDetailScreen: View {
             viewModel.configure(settings: settings)
             nodeCatalogViewModel.configure(settings: settings)
             await refreshNodeData(forceCatalogRefresh: false)
+        }
+    }
+
+    private func refreshRepeaterActions() async {
+        repeaterClient = nil
+        unclaimedRepeaterURL = nil
+        guard let url = coreScopeRepeaterURL else { return }
+        let sourceID = settings.sourceSession.id
+        if let client = try? CoreScopeAccountClient.restoredRepeaterClient(settings: settings),
+           (try? await client.supportsRepeaterManagement()) == true,
+           let details = try? await client.repeaterDetails(displayedNode.publicKey) {
+            guard !Task.isCancelled, sourceID == settings.sourceSession.id, url == coreScopeRepeaterURL else { return }
+            if details.claimedByMe, details.canEdit {
+                repeaterClient = client
+            } else if details.claimers.isEmpty {
+                unclaimedRepeaterURL = url
+            }
+        } else {
+            guard !Task.isCancelled, sourceID == settings.sourceSession.id, url == coreScopeRepeaterURL else { return }
+            await refreshRepeaterClaim()
         }
     }
 

@@ -3,6 +3,8 @@ import SwiftUI
 import UIKit
 
 struct NodeVisionScreen: View {
+    private static let discoveryMarkerLimit = 5
+    private static let elevationPreloadMargin = 15.0 * Double.pi / 180
     private let initialName: String?
     private let initialTarget: FieldCoordinate?
     private let initialRepeaterKey: String?
@@ -57,12 +59,6 @@ struct NodeVisionScreen: View {
         target.flatMap { VisionTerrainPoint(key: repeaterKey ?? "", coordinate: $0) }
     }
 
-    private var terrainPoints: Set<VisionTerrainPoint> {
-        var points = Set(nearbyNodes.compactMap { terrainPoint(for: $0.node) })
-        if let spotlightPoint { points.insert(spotlightPoint) }
-        return points
-    }
-
     private func terrainPoint(for node: MeshNode) -> VisionTerrainPoint? {
         FieldCatalogItem.node(node).coordinate.flatMap { VisionTerrainPoint(key: node.publicKey, coordinate: $0) }
     }
@@ -83,9 +79,15 @@ struct NodeVisionScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
+    private var nearbyRadiusMeters: Double {
+        distanceUnit.usesMiles ? 16_093.44 : 10_000
+    }
+
     private var nearbyNodes: ArraySlice<NearbyNode> {
-        let radius = distanceUnit.usesMiles ? 16_093.44 : 10_000.0
-        return discoveryNodes.prefix { $0.geometry.distanceMeters <= radius }
+        let radius = nearbyRadiusMeters
+        let localNodes = discoveryNodes.prefix { $0.geometry.distanceMeters <= radius }
+        if localNodes.count >= Self.discoveryMarkerLimit { return localNodes }
+        return discoveryNodes.prefix(Self.discoveryMarkerLimit)
     }
 
     @AppStorage(DistanceUnit.defaultsKey) private var distanceUnit: DistanceUnit = .localeDefault
@@ -185,7 +187,11 @@ struct NodeVisionScreen: View {
                             .buttonStyle(.plain)
                         }
                     } header: {
-                        Text(distanceUnit.usesMiles ? "Nodes within 10 mi of you" : "Nodes within 10 km of you")
+                        if let farthest = nearbyNodes.last, farthest.geometry.distanceMeters > nearbyRadiusMeters {
+                            Text("Closest nodes in this region")
+                        } else {
+                            Text(distanceUnit.usesMiles ? "Nodes within 10 mi of you" : "Nodes within 10 km of you")
+                        }
                     }
                     .instrumentListRows()
                 }
@@ -229,11 +235,6 @@ struct NodeVisionScreen: View {
             let reported = metadata[repeaterKey]
             targetStatus = reported?.status
             installHeight = reported?.applicableHeightMeters()
-        }
-        .task(id: terrainPoints) {
-            let resolved = await terrain.resolve(terrainPoints)
-            guard !Task.isCancelled else { return }
-            ground = resolved
         }
         .task(id: needsLocation) {
             if needsLocation { location.start() } else { location.stop() }
@@ -363,7 +364,12 @@ struct NodeVisionScreen: View {
                 let showSettings = location.status == .denied || AVCaptureDevice.authorizationStatus(for: .video) == .denied
                 let truncatedName = fullNameHeight > markerNameHeight + 1
                 let nearDistance = max(5, fix?.horizontalAccuracyMeters ?? 0)
-                let distances = nearbyNodes.map(\.geometry.distanceMeters) + [geometry?.distanceMeters].compactMap { $0 }
+                let viewfinder = viewfinderCandidates(size: pane.size, insets: insets, fix: fix,
+                                                      heading: heading, tangent: tangent)
+                let terrainPoints = Set(viewfinder.preload.compactMap { terrainPoint(for: $0.node) }
+                    + [spotlightPoint].compactMap { $0 })
+                let distances = viewfinder.visible.map(\.nearby.geometry.distanceMeters)
+                    + [geometry?.distanceMeters].compactMap { $0 }
                 let closestDistance = distances.filter { $0 > nearDistance }.min()
                 let altitude = stableVisionAltitude(previous: displayedAltitude, current: fix?.altitudeMeters,
                                                      distance: closestDistance)
@@ -377,8 +383,8 @@ struct NodeVisionScreen: View {
                 let showsBottomArrow = cameraAvailable && !near && offset != nil &&
                     useVerticalArrow && verticalEdge == .below
                 let markerVisible = placement.y != nil && cameraAvailable && !near && offset != nil && !offscreen && verticalEdge == nil
-                let discoveryMarkers = discoveryMarkers(size: pane.size, insets: insets, fix: fix,
-                                                        heading: heading, tangent: tangent, mode: mode,
+                let discoveryMarkers = discoveryMarkers(viewfinder.visible, size: pane.size, insets: insets,
+                                                        pitch: heading?.pitchDegrees, mode: mode,
                                                         focusedX: markerVisible ? offset.map { pane.size.width * (1 + $0) / 2 } : nil,
                                                         focusedY: placement.y ?? 0, focusedWidth: markerWidth)
                 ZStack {
@@ -509,10 +515,10 @@ struct NodeVisionScreen: View {
                                                maxBodyHeight: pane.size.height * 0.34)
                             }
                             if inspectedNode == nil, target != nil,
-                               !markerVisible || truncatedName || cameraFailed || showSettings || installHeight != nil
+                               initialRepeaterKey != nil || !markerVisible || truncatedName || cameraFailed || showSettings || installHeight != nil
                                     || targetStatus == "maintenance" || targetStatus == "decommissioned" {
                                 VStack(spacing: 6) {
-                                    if !markerVisible || truncatedName {
+                                    if initialRepeaterKey != nil || !markerVisible || truncatedName {
                                         Text(name)
                                             .font(.monaspace(.subheadline).weight(.semibold))
                                             .foregroundStyle(nodeNameColor)
@@ -548,6 +554,15 @@ struct NodeVisionScreen: View {
                                         Text(location.status == .denied ? "Location access is needed for guidance." : "Waiting for location…")
                                     } else if heading == nil, location.cameraPointsTowardHorizon == false {
                                         Text("Hold the phone upright and point the camera toward the horizon.")
+                                    }
+                                    if let key = initialRepeaterKey, let target {
+                                        Button("Link Profile") {
+                                            guard let fix else { return }
+                                            linkProfileSeed = .init(origin: fix.coordinate, target: target, name: name,
+                                                                    selection: .init(publicKey: key, sourceID: settings.sourceSession.id))
+                                        }
+                                        .buttonStyle(.borderedProminent)
+                                        .disabled(fix == nil || near)
                                     }
                                     if showSettings {
                                         Button("Open Settings") {
@@ -591,6 +606,11 @@ struct NodeVisionScreen: View {
                     }
                 }
                 .clipped()
+                .task(id: terrainPoints) {
+                    let resolved = await terrain.resolve(terrainPoints)
+                    guard !Task.isCancelled else { return }
+                    ground = resolved
+                }
                 .onChange(of: verticalEdge != nil, initial: true) { _, value in verticalArrowShown = value }
                 .onChange(of: altitude, initial: true) { displayedAltitude = altitude }
             }
@@ -641,11 +661,56 @@ struct NodeVisionScreen: View {
         var id: String { candidate.node.publicKey }
     }
 
-    private func discoveryMarkers(size: CGSize, insets: EdgeInsets, fix: FieldLocationSample?,
-                                  heading: FieldHeadingSample?, tangent: Double?, mode: VisionElevationMode,
-                                  focusedX: CGFloat?, focusedY: CGFloat, focusedWidth: CGFloat) -> [DiscoveryMarker] {
+    private struct ViewfinderCandidate {
+        let nearby: NearbyNode
+        let x: CGFloat
+        let width: CGFloat
+        let tier: Int
+    }
+
+    private func viewfinderCandidates(size: CGSize, insets: EdgeInsets, fix: FieldLocationSample?,
+                                      heading: FieldHeadingSample?, tangent: Double?)
+        -> (visible: [ViewfinderCandidate], preload: [NearbyNode]) {
         guard isDiscovery, cameraAvailable, let fix, let heading, let tangent, tangent > 0,
-              let pitch = heading.pitchDegrees, let verticalTangent = optics?.halfHeightTangent(size),
+              size.width > 0 else { return ([], []) }
+        let focusedID = focusedNode?.publicKey
+        let nearDistance = max(5, fix.horizontalAccuracyMeters)
+        let preloadEdge = atan(tangent) + Self.elevationPreloadMargin
+        let limit = Self.discoveryMarkerLimit
+        var visible: [ViewfinderCandidate] = []
+        var leftPreload: [NearbyNode] = []
+        var rightPreload: [NearbyNode] = []
+        for candidate in discoveryNodes {
+            let distance = candidate.geometry.distanceMeters
+            guard candidate.node.publicKey != focusedID, distance > nearDistance,
+                  let bearing = candidate.geometry.initialBearingDegrees,
+                  let clockwise = FieldGeometry.relativeHeadingRotation(trueBearingDegrees: bearing,
+                    deviceTrueHeadingDegrees: heading.trueHeadingDegrees) else { continue }
+            let angle = (clockwise > 180 ? clockwise - 360 : clockwise) * .pi / 180
+            guard abs(angle) <= preloadEdge else { continue }
+
+            let tier = Self.markerTier(distance: distance)
+            let width = Self.markerWidth(tier: tier)
+            let halfWidth = width / 2 + 5
+            let leftEdge = atan((2 * (insets.leading + halfWidth) / size.width - 1) * tangent)
+            let rightEdge = atan((2 * (size.width - insets.trailing - halfWidth) / size.width - 1) * tangent)
+            if angle < leftEdge {
+                if leftPreload.count < limit { leftPreload.append(candidate) }
+            } else if angle > rightEdge {
+                if rightPreload.count < limit { rightPreload.append(candidate) }
+            } else if visible.count < limit {
+                let x = size.width * (1 + tan(angle) / tangent) / 2
+                visible.append(ViewfinderCandidate(nearby: candidate, x: x, width: width, tier: tier))
+            }
+            if visible.count == limit, leftPreload.count == limit, rightPreload.count == limit { break }
+        }
+        return (visible, visible.map(\.nearby) + leftPreload + rightPreload)
+    }
+
+    private func discoveryMarkers(_ candidates: [ViewfinderCandidate], size: CGSize, insets: EdgeInsets,
+                                  pitch: Double?, mode: VisionElevationMode,
+                                  focusedX: CGFloat?, focusedY: CGFloat, focusedWidth: CGFloat) -> [DiscoveryMarker] {
+        guard let pitch, let verticalTangent = optics?.halfHeightTangent(size),
               verticalTangent > 0 else { return [] }
         let minY = insets.top + 166
         let maxY = size.height - insets.bottom - 100
@@ -656,46 +721,51 @@ struct NodeVisionScreen: View {
             occupied.append(CGRect(x: focusedX - focusedWidth / 2, y: focusedY - 88,
                                    width: focusedWidth, height: 88))
         }
-        var markers: [DiscoveryMarker] = []
-        func append(_ candidate: NearbyNode) {
-            guard markers.count + (focusedX == nil ? 0 : 1) < 5,
-                  candidate.node.publicKey != focusedNode?.publicKey,
-                  candidate.geometry.distanceMeters > max(5, fix.horizontalAccuracyMeters),
-                  let bearing = candidate.geometry.initialBearingDegrees,
-                  let offset = FieldGeometry.cameraHorizontalOffset(bearing: bearing,
-                    heading: heading.trueHeadingDegrees, halfWidthTangent: tangent),
-                  abs(offset) < 1 else { return }
-            let tier = Self.markerTier(distance: candidate.geometry.distanceMeters)
-            let width = Self.markerWidth(tier: tier)
-            let x = size.width * CGFloat(1 + offset) / 2
-            let left = x - width / 2 - 5
-            let paddedWidth = width + 10
-            guard left >= insets.leading, left + paddedWidth <= size.width - insets.trailing else { return }
+        let projected = candidates.compactMap { projected -> DiscoveryMarker? in
+            let candidate = projected.nearby
             let height = VisionAntennaHeight(role: candidate.node.role,
                 reported: repeaterMetadata[candidate.node.publicKey]?.applicableHeightMeters())
             let antenna = terrainPoint(for: candidate.node).flatMap { ground[$0] }.map { $0 + height.meters }
             let distance = candidate.geometry.distanceMeters
             guard let vertical = mode.offset(distance: distance, antenna: antenna, pitch: pitch,
-                                             tangent: verticalTangent) else { return }
+                                             tangent: verticalTangent) else { return nil }
             let projectedY = size.height * CGFloat(1 - vertical) / 2
             guard let y = discoveryMarkerY(projectedY: projectedY, paneHeight: size.height,
-                                           minimumY: minY, maximumY: maxY) else { return }
-            let approximate = mode.isApproximate(distance: distance, height: height)
-            let nudges: [CGFloat] = mode == .guide ? [0, y + 92 <= maxY ? 92 : -92] : [0, 24, -24, 48, -48, 72, -72, 92, -92]
+                                           minimumY: minY, maximumY: maxY) else { return nil }
+            return DiscoveryMarker(candidate: candidate, x: projected.x, y: y,
+                                   approximate: mode.isApproximate(distance: distance, height: height),
+                                   rowOffset: 0, width: projected.width, tier: projected.tier)
+        }
+
+        let ordered = projected.sorted { lhs, rhs in
+            if lhs.approximate != rhs.approximate { return !lhs.approximate }
+            return lhs.id == selectedID && rhs.id != selectedID
+        }
+        let markerLimit = Self.discoveryMarkerLimit - (focusedX == nil ? 0 : 1)
+        var markers: [DiscoveryMarker] = []
+        for marker in ordered {
+            let y = marker.y
+            let nudges: [CGFloat]
+            if mode == .guide {
+                nudges = [0, y + 92 <= maxY ? 92 : -92]
+            } else if marker.approximate {
+                nudges = [0, 24, -24, 48, -48, 72, -72, 92, -92]
+            } else {
+                // Keep higher-confidence callouts at their projected height when neighbors enter the view.
+                nudges = [0]
+            }
             for nudge in nudges {
                 let rowY = min(max(y + nudge, minY), maxY)
-                let bounds = CGRect(x: left, y: rowY - 84, width: paddedWidth, height: 88)
+                let bounds = CGRect(x: marker.x - marker.width / 2 - 5, y: rowY - 84,
+                                    width: marker.width + 10, height: 88)
                 guard !occupied.contains(where: { $0.intersects(bounds) }) else { continue }
                 occupied.append(bounds)
-                markers.append(DiscoveryMarker(candidate: candidate, x: x, y: y, approximate: approximate,
-                                               rowOffset: rowY - y, width: width, tier: tier))
+                markers.append(DiscoveryMarker(candidate: marker.candidate, x: marker.x, y: y,
+                                               approximate: marker.approximate, rowOffset: rowY - y,
+                                               width: marker.width, tier: marker.tier))
                 break
             }
-        }
-        if let selected = discoveryNodes.first(where: { $0.node.publicKey == selectedID }) { append(selected) }
-        for candidate in discoveryNodes where candidate.node.publicKey != selectedID {
-            append(candidate)
-            if markers.count + (focusedX == nil ? 0 : 1) >= 5 { break }
+            if markers.count >= markerLimit { break }
         }
         return markers
     }

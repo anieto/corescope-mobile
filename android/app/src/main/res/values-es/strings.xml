@@ -2024,6 +2024,7 @@
     <string name="nodevision_help_elevation">Cuando la altitud del teléfono es lo bastante precisa, NodeVision coloca los marcadores según la elevación estimada de la antena. Si no se ha indicado la altura, usa una altura típica de azotea o de dispositivo de mano. Un contorno discontinuo indica una posición aproximada basada en una altura predeterminada o en una altitud del teléfono menos precisa.</string>
     <string name="nodevision_nearby_range_miles">Nodos a 10 mi o menos</string>
     <string name="nodevision_nearby_range_km">Nodos a 10 km o menos</string>
+    <string name="nodevision_nearby_closest">Nodos más cercanos de esta región</string>
     <string name="nodevision_focus">Destacar nodo</string>
     <string name="nodevision_clear_focus">Quitar destaque</string>
     <string name="nodevision_open_details">Abrir detalles del nodo</string>
