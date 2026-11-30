@@ -70,9 +70,12 @@ internal suspend fun BeaconBackend.recordedRoutes(source: String, target: String
         val areaA = a?.iatas?.maxByOrNull { it.lastHeard ?: Long.MIN_VALUE }?.iata
         val areaB = b?.iatas?.maxByOrNull { it.lastHeard ?: Long.MIN_VALUE }?.iata
         val cross = if (areaA != null && areaB != null && !areaA.equals(areaB, true)) {
+            // A crossing can use any region where either endpoint was heard.
+            val heardAreas = (a?.iatas.orEmpty() + b?.iatas.orEmpty()).map { it.iata }
+            val crossFilter = if (selected.isEmpty()) emptyList() else filter(selected + heardAreas)
             try {
                 client.get(ListSerializer(BeaconRecordedRoute.CrossRegion.serializer()), listOf("routes", "cross"),
-                    listOf("fromHash" to fromHash, "toHash" to toHash) + filter(selected + areaA + areaB)).map { it.route }
+                    listOf("fromHash" to fromHash, "toHash" to toHash) + crossFilter).map { it.route }
             } catch (e: BeaconApiException.Server) {
                 if (e.status != 404) throw e
                 emptyList()

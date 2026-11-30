@@ -2121,4 +2121,5 @@
     <string name="beacon_routes_error">Não foi possível carregar as rotas registradas.</string>
     <string name="beacon_route_hops">Saltos: %1$d</string>
     <string name="beacon_routes_show_all">Ver todas (%1$d)</string>
+    <string name="beacon_routes_empty_title">Nenhuma rota registrada</string>
 </resources>

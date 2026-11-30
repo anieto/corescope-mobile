@@ -106,7 +106,10 @@ internal fun RecordedRoutesSection(source: String, target: String, region: Strin
             when {
                 error != null -> Text(stringResource(error))
                 current == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                current.isEmpty() -> Text(stringResource(R.string.beacon_routes_empty))
+                current.isEmpty() -> {
+                    Text(stringResource(R.string.beacon_routes_empty_title), style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.beacon_routes_empty))
+                }
                 else -> {
                     current.take(10).forEach { route ->
                         RecordedRouteRow(route, dates) { selected = route }

@@ -81,10 +81,14 @@ extension BeaconBackend {
         }
         var routes = within.map(\.route)
         if let areaA, let areaB, areaA != areaB {
+            // A recorded crossing can use any region where either endpoint was heard.
+            // With no region selected, leave Beacon's cross-region search unscoped.
+            let heardAreas = (a?.iatas ?? []).map(\.iata) + (b?.iatas ?? []).map(\.iata)
+            let crossFilter = selected.isEmpty ? [] : filter(selected + heardAreas)
             do {
                 let cross: [BeaconRecordedRoute.CrossRegion] = try await client.get(["routes", "cross"], query: [
                     .init(name: "fromHash", value: from), .init(name: "toHash", value: to)
-                ] + filter(selected + [areaA, areaB]))
+                ] + crossFilter)
                 routes += cross.map(\.route)
             } catch BeaconAPIError.server(status: 404, code: _) {
                 // A server can support within-region searches only.

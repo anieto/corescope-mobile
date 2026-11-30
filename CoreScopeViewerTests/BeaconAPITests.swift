@@ -1274,6 +1274,35 @@ struct BeaconAPITests {
         #expect(routes?.count == 1)
     }
 
+    @Test func unfilteredRouteSearchChecksAllCrossingRegions() async throws {
+        let source = "c5795c2d" + String(repeating: "1", count: 56)
+        let target = "d30b22c1" + String(repeating: "2", count: 56)
+        let fromPath = "/api/v1/nodes?pubkey=\(source)"
+        let toPath = "/api/v1/nodes?pubkey=\(target)"
+        let search = "/api/v1/routes/search?from=c5795c2d&to=d30b22c1"
+        let cross = "/api/v1/routes/cross?fromHash=c5795c2d&toHash=d30b22c1"
+        func nodePage(key: String, area: String) -> [String: Any] {
+            ["items": [["id": UUID().uuidString.lowercased(), "publicKey": key, "nodeType": 2,
+                        "iatas": [["iata": area, "lastHeard": 100]]]], "hasMore": false]
+        }
+        let fixtures: [String: Any] = [
+            fromPath: nodePage(key: source, area: "FNL"),
+            toPath: nodePage(key: target, area: "PUB"),
+            search: [],
+            cross: [[
+                "totalHops": 2, "crossHop": ["lastSeen": 10],
+                "sourceSegment": [["hashBytes": "c579", "node": ["publicKey": source]]],
+                "targetSegment": [["hashBytes": "d30b", "node": ["publicKey": target]]]
+            ]]
+        ]
+        let json = String(decoding: try JSONSerialization.data(withJSONObject: fixtures), as: UTF8.self)
+        let session = Self.session(targets: [fromPath, toPath, search, cross], routes: json)
+        defer { session.invalidateAndCancel() }
+        let backend = try BeaconBackend(client: Self.client(session), verifiedServerInfo: .init(serverVersion: "2.3.4"))
+        let routes = try await backend.recordedRoutes(from: source, to: target, region: nil)
+        #expect(routes?.count == 1)
+    }
+
     @Test func recordedRoutesRejectResolvedPrefixCollisions() throws {
         let source = "aa" + String(repeating: "1", count: 62)
         let target = "bb" + String(repeating: "2", count: 62)

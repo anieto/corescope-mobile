@@ -768,7 +768,7 @@ class BeaconApiTest {
         val from = "a".repeat(64)
         val to = "b".repeat(64)
         val a = """{"items":[{"id":"$nodeId","publicKey":"$from","nodeType":2,"hashSize":2,"iatas":[{"iata":"AUS","lastHeard":10}]}],"hasMore":false}"""
-        val b = """{"items":[{"id":"$nodeId","publicKey":"$to","nodeType":2,"iatas":[{"iata":"SAT","lastHeard":10}]}],"hasMore":false}"""
+        val b = """{"items":[{"id":"$nodeId","publicKey":"$to","nodeType":2,"iatas":[{"iata":"SAT","lastHeard":10},{"iata":"ACT","lastHeard":5}]}],"hasMore":false}"""
         val hops = """[{"hashBytes":"aaaa","node":{"name":"Start","latitude":40.403567,"longitude":-104.6988}},{"hashBytes":"bb"}]"""
         val wrongFrom = "aaaa" + "c".repeat(60)
         val wrongTo = "bb" + "c".repeat(62)
@@ -783,7 +783,7 @@ class BeaconApiTest {
                 {"hopCount":2,"lastSeen":9,"hops":$resolved},
                 {"hopCount":2,"lastSeen":8,"hops":$wrongSource},
                 {"hopCount":2,"lastSeen":7,"hops":$wrongTarget}]""", null),
-            "routes/cross?fromHash=aaaa&toHash=bbbbbbbb&iatas=AUS%2CSAT" to Triple(200,
+            "routes/cross?fromHash=aaaa&toHash=bbbbbbbb&iatas=ACT%2CAUS%2CSAT" to Triple(200,
                 """[{"sourceSegment":$hops,"targetSegment":$hops,"totalHops":4,"crossHop":{"lastSeen":20}},
                     {"sourceSegment":$wrongSource,"targetSegment":$hops,"totalHops":4,"crossHop":{"lastSeen":19}}]""", null),
         ))
@@ -793,7 +793,11 @@ class BeaconApiTest {
         assertEquals(listOf("Start", "BB"), routes.first().hops.map { it.label })
         assertEquals(Coordinate.valid(40.403567, -104.6988), routes.first().hops.first().node?.coordinate)
         assertEquals(listOf(10L, 9L, 20L), routes.map { it.lastSeen })
-        assertNull(backend.recordedRoutes(from, to, null))
+        fake.routes["routes/search?from=aaaa&to=bbbbbbbb"] = Triple(200, "[]", null)
+        fake.routes["routes/cross?fromHash=aaaa&toHash=bbbbbbbb"] =
+            fake.routes.getValue("routes/cross?fromHash=aaaa&toHash=bbbbbbbb&iatas=ACT%2CAUS%2CSAT")
+        assertEquals(listOf(4), backend.recordedRoutes(from, to, null)?.map { it.hopCount })
+        assertNull(backend.recordedRoutes(from, to, "ZZZ"))
     }
 
     @Test fun packetDetailKeepsRecordedObservationsAndOnlyConfirmedHops() = runBlocking {

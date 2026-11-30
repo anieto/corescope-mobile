@@ -2107,4 +2107,5 @@
     <string name="beacon_routes_error">Couldn’t load recorded routes.</string>
     <string name="beacon_route_hops">Hops: %1$d</string>
     <string name="beacon_routes_show_all">Show all (%1$d)</string>
+    <string name="beacon_routes_empty_title">No recorded routes</string>
 </resources>

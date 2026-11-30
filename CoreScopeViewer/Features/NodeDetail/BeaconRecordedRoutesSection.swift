@@ -30,7 +30,10 @@ struct BeaconRecordedRoutesSection: View {
                         Text(failure).foregroundStyle(.secondary)
                     } else if let routes {
                         if routes.isEmpty {
-                            Text("Beacon hasn’t recorded a route between these nodes.").foregroundStyle(.secondary)
+                            Text("No recorded routes")
+                                .font(.monaspace(.subheadline).weight(.semibold))
+                            Text("Beacon hasn’t recorded a route between these nodes.")
+                                .foregroundStyle(.secondary)
                         }
                         ForEach(routes.indices.prefix(10), id: \.self) { index in
                             BeaconRecordedRouteRow(route: routes[index]) {
