@@ -10,10 +10,8 @@ struct BeaconRecordedRoutesSection: View {
     @Environment(AnalyzerSettings.self) private var settings
     @Environment(RegionFilterStore.self) private var region
     @State private var routes: [BeaconRecordedRoute]?
-    @State private var selectedIndex: Int?
-    @State private var showsAll = false
-    @State private var showsMap = false
-    @State private var loading = false
+    @State private var selectedRoute: BeaconRouteSelection?
+    @State private var allRoutes: BeaconRouteListSelection?
     @State private var unavailable = false
     @State private var failure: LocalizedStringKey?
 
@@ -24,9 +22,7 @@ struct BeaconRecordedRoutesSection: View {
             if !unavailable && settings.beaconBackend?.serverInfo.supportsRouteSearch == true {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Recorded routes").font(.monaspace(.headline))
-                    if loading {
-                        ProgressView()
-                    } else if let failure {
+                    if let failure {
                         Text(failure).foregroundStyle(.secondary)
                     } else if let routes {
                         if routes.isEmpty {
@@ -37,26 +33,31 @@ struct BeaconRecordedRoutesSection: View {
                         }
                         ForEach(routes.indices.prefix(10), id: \.self) { index in
                             BeaconRecordedRouteRow(route: routes[index]) {
-                                selectedIndex = index
-                                showsMap = true
+                                selectedRoute = BeaconRouteSelection(route: routes[index])
                             }
                         }
                         if routes.count > 10 {
-                            Button("Show all (\(routes.count))") { showsAll = true }
+                            Button("Show all (\(routes.count))") {
+                                allRoutes = BeaconRouteListSelection(routes: routes)
+                            }
                         }
+                    } else {
+                        ProgressView()
                     }
                 }
                 .instrumentCard()
             }
         }
         .task(id: [settings.sourceSession.id.uuidString, source, target, selectedRegion ?? ""]) {
-            guard let backend = settings.beaconBackend, backend.serverInfo.supportsRouteSearch else { return }
+            guard let backend = settings.beaconBackend, backend.serverInfo.supportsRouteSearch else {
+                onUnsupported()
+                return
+            }
             unavailable = false
-            loading = true
             failure = nil
             routes = nil
-            showsAll = false
-            showsMap = false
+            allRoutes = nil
+            selectedRoute = nil
             do {
                 let result = try await backend.recordedRoutes(from: source, to: target, region: selectedRegion)
                 try Task.checkCancellation()
@@ -72,17 +73,24 @@ struct BeaconRecordedRoutesSection: View {
                 guard !Task.isCancelled, backend.sourceSession.isCurrent else { return }
                 failure = "Couldn’t load recorded routes."
             }
-            loading = false
         }
-        .sheet(isPresented: $showsAll) {
-            if let routes { BeaconRecordedRoutesList(routes: routes) }
+        .sheet(item: $allRoutes) { selection in
+            BeaconRecordedRoutesList(routes: selection.routes)
         }
-        .sheet(isPresented: $showsMap) {
-            if let routes, let selectedIndex, routes.indices.contains(selectedIndex) {
-                BeaconRecordedRouteMap(route: routes[selectedIndex])
-            }
+        .sheet(item: $selectedRoute) { selection in
+            BeaconRecordedRouteMap(route: selection.route)
         }
     }
+}
+
+private struct BeaconRouteSelection: Identifiable {
+    let id = UUID()
+    let route: BeaconRecordedRoute
+}
+
+private struct BeaconRouteListSelection: Identifiable {
+    let id = UUID()
+    let routes: [BeaconRecordedRoute]
 }
 
 private struct BeaconRecordedRouteRow: View {
@@ -108,8 +116,7 @@ private struct BeaconRecordedRouteRow: View {
 private struct BeaconRecordedRoutesList: View {
     let routes: [BeaconRecordedRoute]
     @Environment(\.dismiss) private var dismiss
-    @State private var selectedIndex: Int?
-    @State private var showsMap = false
+    @State private var selectedRoute: BeaconRouteSelection?
 
     var body: some View {
         NavigationStack {
@@ -117,8 +124,7 @@ private struct BeaconRecordedRoutesList: View {
                 LazyVStack(spacing: 12) {
                     ForEach(routes.indices, id: \.self) { index in
                         BeaconRecordedRouteRow(route: routes[index]) {
-                            selectedIndex = index
-                            showsMap = true
+                            selectedRoute = BeaconRouteSelection(route: routes[index])
                         }
                         .instrumentCard()
                     }
@@ -129,8 +135,8 @@ private struct BeaconRecordedRoutesList: View {
             .navigationTitle("Recorded routes")
             .toolbar { Button("Done") { dismiss() } }
         }
-        .sheet(isPresented: $showsMap) {
-            if let selectedIndex { BeaconRecordedRouteMap(route: routes[selectedIndex]) }
+        .sheet(item: $selectedRoute) { selection in
+            BeaconRecordedRouteMap(route: selection.route)
         }
     }
 }
@@ -146,13 +152,20 @@ private struct BeaconRecordedRouteMap: View {
             return CLLocationCoordinate2D(latitude: lat, longitude: lng)
         }
         NavigationStack {
-            Map {
-                if points.count > 1 {
-                    MapPolyline(coordinates: points)
-                        .stroke(.blue, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
-                }
-                ForEach(points.indices, id: \.self) { index in
-                    Marker("\(index + 1)", coordinate: points[index])
+            Group {
+                if points.isEmpty {
+                    ContentUnavailableView("No mapped hops", systemImage: "map")
+                        .meshPageBackground()
+                } else {
+                    Map {
+                        if points.count > 1 {
+                            MapPolyline(coordinates: points)
+                                .stroke(.blue, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                        }
+                        ForEach(points.indices, id: \.self) { index in
+                            Marker("\(index + 1)", coordinate: points[index])
+                        }
+                    }
                 }
             }
             .navigationTitle("Recorded routes")

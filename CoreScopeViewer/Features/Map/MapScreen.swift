@@ -4924,8 +4924,8 @@ struct MapNodeSearchSheet: View {
                 } else {
                     List(results) { node in
                         Button {
-                            dismiss()
                             selectNode(node)
+                            dismiss()
                         } label: {
                             MapNodeSearchRow(
                                 name: node.name ?? String(localized: "Unnamed Node"),

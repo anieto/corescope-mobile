@@ -30,7 +30,7 @@ struct NodeDetailScreen: View {
     @State private var metadataSourceID: UUID?
     @State private var showsFieldTools = false
     @State private var showsRouteDestinationPicker = false
-    @State private var showsRecordedRoutes = false
+    @State private var pendingRouteDestination: MeshNode?
     @State private var routeDestination: MeshNode?
     @State private var routesUnavailable = false
     @State private var showsNodeVision = false
@@ -139,7 +139,7 @@ struct NodeDetailScreen: View {
 
                 if settings.beaconBackend?.serverInfo.supportsRouteSearch == true && !routesUnavailable {
                     Button {
-                        routeDestination = nil
+                        pendingRouteDestination = nil
                         showsRouteDestinationPicker = true
                     } label: {
                         Label("Routes to…", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
@@ -147,33 +147,17 @@ struct NodeDetailScreen: View {
                     .buttonStyle(StandaloneActionButtonStyle())
                     .sheet(isPresented: $showsRouteDestinationPicker, onDismiss: {
                         // Present results after the picker leaves the presentation stack.
-                        if routeDestination != nil { showsRecordedRoutes = true }
+                        routeDestination = pendingRouteDestination
+                        pendingRouteDestination = nil
                     }) {
                         MapNodeSearchSheet(
                             nodes: nodeCatalogViewModel.nodes.filter { $0.publicKey != displayedNode.publicKey },
                             statuses: [:], savedNodes: [],
-                            selectNode: { routeDestination = $0 }
+                            selectNode: { pendingRouteDestination = $0 }
                         )
                         .task {
                             nodeCatalogViewModel.configure(settings: settings)
                             await nodeCatalogViewModel.loadNodes(region: nil)
-                        }
-                    }
-                    .sheet(isPresented: $showsRecordedRoutes) {
-                        NavigationStack {
-                            ScrollView {
-                                if let routeDestination {
-                                    BeaconRecordedRoutesSection(source: displayedNode.publicKey,
-                                        target: routeDestination.publicKey, usesRegionSelection: false, onUnsupported: {
-                                            showsRecordedRoutes = false
-                                            routesUnavailable = true
-                                        })
-                                        .padding()
-                                }
-                            }
-                            .meshPageBackground()
-                            .navigationTitle("Recorded routes")
-                            .toolbar { Button("Done") { showsRecordedRoutes = false } }
                         }
                     }
                 }
@@ -322,6 +306,21 @@ struct NodeDetailScreen: View {
         }
         .task(id: coreScopeRepeaterURL) {
             await refreshRepeaterActions()
+        }
+        .sheet(item: $routeDestination) { destination in
+            NavigationStack {
+                ScrollView {
+                    BeaconRecordedRoutesSection(source: displayedNode.publicKey,
+                        target: destination.publicKey, usesRegionSelection: false, onUnsupported: {
+                            routesUnavailable = true
+                            routeDestination = nil
+                        })
+                        .padding()
+                }
+                .meshPageBackground()
+                .navigationTitle("Recorded routes")
+                .toolbar { Button("Done") { routeDestination = nil } }
+            }
         }
         .sheet(isPresented: $showsRepeaterManagement, onDismiss: {
             Task {

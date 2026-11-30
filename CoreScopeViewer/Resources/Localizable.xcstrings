@@ -18526,6 +18526,22 @@
         }
       }
     },
+    "No mapped hops" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay saltos con ubicación"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum salto com localização"
+          }
+        }
+      }
+    },
     "No mappable route was recorded for this packet." : {
       "localizations" : {
         "es" : {
