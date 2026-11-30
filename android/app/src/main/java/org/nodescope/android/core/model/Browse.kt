@@ -126,6 +126,7 @@ data class PacketDetail(
     val observations: List<PacketObservation> = emptyList(),
     /** A channel message the server decrypted (Beacon); not part of CoreScope's response. */
     @kotlinx.serialization.Transient val decryptedMessage: DecryptedPacketMessage? = null,
+    @kotlinx.serialization.Transient val brokers: List<String> = emptyList(),
 )
 
 /** Text Beacon decrypted for a packet on a channel whose key the server holds. */

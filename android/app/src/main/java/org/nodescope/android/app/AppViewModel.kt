@@ -24,6 +24,21 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     private val session = AnalyzerSession(container.preferences, container.repository, container.sourceRouter.liveReadiness)
     /** Whether the selected analyzer has been identified as CoreScope or Beacon (iOS `sourceIsReady`). */
     val sourceStatus: StateFlow<AnalyzerSourceRouter.State> get() = container.sourceRouter.state
+    private var backgroundedAtMillis: Long? = null
+
+    fun recordBackground() {
+        backgroundedAtMillis = android.os.SystemClock.elapsedRealtime()
+    }
+
+    fun refreshBeaconAfterBackground() {
+        val backgroundedAt = backgroundedAtMillis ?: return
+        backgroundedAtMillis = null
+        if (preferences.value?.onboarded == true &&
+            android.os.SystemClock.elapsedRealtime() - backgroundedAt >= 30 * 60_000L) {
+            viewModelScope.launch { container.sourceRouter.refreshBeaconInfo() }
+        }
+    }
+
     fun retrySourceDetection() = container.sourceRouter.requestResolution()
     /** iOS "Choose Another Source": back to the source list without forgetting the current one. */
     fun chooseAnotherSource() = persist { container.preferences.setOnboarded(false) }

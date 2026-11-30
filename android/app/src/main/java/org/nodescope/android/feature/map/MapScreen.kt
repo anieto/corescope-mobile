@@ -302,6 +302,30 @@ fun MapScreen(snapshot: AnalyzerSnapshot?, focusedKey: String? = null, onNode: (
         lastFocus = focusedKey
     }
     LaunchedEffect(overlays, userLocation) { overlays?.setUserLocation(userLocation) }
+    val borderBackend = org.nodescope.android.core.design.LocalBeaconBackend.current
+        ?.takeIf { it.serverInfo.supportsRegionBorders }
+    var borders by remember(borderBackend, selectedRegion) { mutableStateOf<List<List<List<Coordinate>>>>(emptyList()) }
+    var borderEndpointAvailable by remember(borderBackend, selectedRegion) { mutableStateOf(true) }
+    LaunchedEffect(borderBackend, selectedRegion, filters.regionOutlines) {
+        if (borderBackend == null || !filters.regionOutlines) return@LaunchedEffect
+        try {
+            val reader = borderBackend.regionReader
+            val codes = selectedRegion?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }
+                ?: reader.catalog().iatas.map { it.iata }
+            val responses = codes.distinct().map { reader.border(it) }
+            borderEndpointAvailable = codes.isEmpty() || responses.any { it != null }
+            borders = responses.filterNotNull().flatten()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            borders = emptyList()
+        }
+    }
+    val showsRegionOutlines = borderBackend != null && borderEndpointAvailable
+    val visibleFilters = if (showsRegionOutlines) filters else filters.copy(regionOutlines = false)
+    LaunchedEffect(overlays, borders, filters.regionOutlines) {
+        overlays?.setRegionBorders(if (filters.regionOutlines) borders else emptyList())
+    }
     LaunchedEffect(overlays, sampleRoute) { overlays?.setSampleRoute(sampleRoute) }
     LaunchedEffect(overlays, sampleRoute, progress.value) { overlays?.setSamplePacket(routePosition(sampleRoute, progress.value)) }
     LaunchedEffect(replay, sampleRoute) {
@@ -505,7 +529,8 @@ fun MapScreen(snapshot: AnalyzerSnapshot?, focusedKey: String? = null, onNode: (
         selectedNode = null
     }
     if (filtersOpen) MapFiltersSheet(filters, observerOptions, onChange = { filters = it },
-        onDismiss = { filtersOpen = false }, hasReportedStatuses = statuses.isNotEmpty())
+        onDismiss = { filtersOpen = false }, hasReportedStatuses = statuses.isNotEmpty(),
+        showsRegionOutlines = showsRegionOutlines)
     if (keyOpen) MapKeySheet(onDismiss = { keyOpen = false })
     routeDetail?.let { details -> RouteDetailsSheet(details, onNode = { routeDetail = null; currentOnNode(it) }, onDismiss = { routeDetail = null }) }
     if (search) MeshModalBottomSheet(onDismissRequest = { search = false }) {
@@ -562,13 +587,13 @@ fun MapScreen(snapshot: AnalyzerSnapshot?, focusedKey: String? = null, onNode: (
                 // The region gives way first on a narrow screen, so Filters and the key stay in reach.
                 Surface(Modifier.weight(1f, fill = false), shape = MaterialTheme.shapes.medium, shadowElevation = 1.dp) { regionControl() }
                 Surface(shape = MaterialTheme.shapes.medium, shadowElevation = 1.dp) {
-                    val filterState = if (filters.isFiltering) stringResource(R.string.live_map_filters_active, filters.activeCount) else stringResource(R.string.live_map_none)
+                    val filterState = if (visibleFilters.isFiltering) stringResource(R.string.live_map_filters_active, visibleFilters.activeCount) else stringResource(R.string.live_map_none)
                     TextButton(onClick = { filtersOpen = true }, modifier = Modifier.semantics {
                         stateDescription = filterState
-                    }, colors = if (filters.isFiltering) ButtonDefaults.textButtonColors() else ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) {
+                    }, colors = if (visibleFilters.isFiltering) ButtonDefaults.textButtonColors() else ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) {
                         Icon(Icons.Outlined.FilterList, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(if (filters.isFiltering) stringResource(R.string.live_map_active, filters.activeCount) else stringResource(R.string.live_map_filters))
+                        Text(if (visibleFilters.isFiltering) stringResource(R.string.live_map_active, visibleFilters.activeCount) else stringResource(R.string.live_map_filters))
                     }
                 }
                 // What the map's markers, lines and colours mean (iOS Map Key).

@@ -26,6 +26,7 @@ final class RegionFilterStore {
 
     private var apiClient: (any AnalyzerBackend)?
     private var cacheNamespace = ""
+    private var sourcePresentationID: UUID?
 
     init() {
         selectedRegion = UserDefaults.standard.string(forKey: Self.selectedRegionDefaultsKey)
@@ -33,7 +34,8 @@ final class RegionFilterStore {
 
     func configure(settings: AnalyzerSettings) {
         let backend = AnalyzerBackendFactory.make(settings: settings)
-        if let previous = apiClient, previous.sourceSession.id != backend.sourceSession.id { reset() }
+        if let sourcePresentationID, sourcePresentationID != settings.sourcePresentationID { reset() }
+        sourcePresentationID = settings.sourcePresentationID
         apiClient = backend
         cacheNamespace = backend.cacheIdentifier
     }

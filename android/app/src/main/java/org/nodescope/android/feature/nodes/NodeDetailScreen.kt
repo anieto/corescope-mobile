@@ -306,6 +306,9 @@ fun NodeDetailScreen(
     LaunchedEffect(node?.publicKey) { node?.let(onViewed) }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (beacon) item {
+            org.nodescope.android.feature.map.BeaconRoutePicker(publicKey)
+        }
         if (model != null) item {
             LoadStatus(combinedStatus(sections),
                 hasContent = healthValue != null || reachValue != null || pathsValue != null || neighborsValue != null ||

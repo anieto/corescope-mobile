@@ -2117,4 +2117,14 @@
     <string name="nodevision_show_all_regions">Mostrar todas as regiões</string>
     <string name="nodevision_dismiss_region_suggestion">Dispensar sugestão de região</string>
     <string name="nodevision_region_scope">As mudanças de região se aplicam em todo o NodeScope.</string>
+    <string name="packets_received_via">Recebido via</string>
+    <string name="map_region_outlines">Contornos das regiões</string>
+    <string name="beacon_routes_to">Rotas até…</string>
+    <string name="beacon_recorded_routes">Rotas registradas</string>
+    <string name="beacon_routes_empty">O Beacon ainda não registrou uma rota entre esses nós.</string>
+    <string name="beacon_routes_busy">O Beacon está ocupado. Tente novamente mais tarde.</string>
+    <string name="beacon_routes_error">Não foi possível carregar as rotas registradas.</string>
+    <string name="beacon_route_hops">Saltos: %1$d</string>
+    <string name="beacon_routes_show_all">Ver todas (%1$d)</string>
+    <string name="beacon_routes_empty_title">Nenhuma rota registrada</string>
 </resources>

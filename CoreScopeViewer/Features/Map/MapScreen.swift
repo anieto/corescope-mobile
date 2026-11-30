@@ -51,6 +51,72 @@ struct MapScreen: View {
     @State private var repeaterStatuses: [String: String] = [:]
     @State private var repeaterStatusSource: UUID?
     @State private var nodeFilters = MapNodeFilterSelection()
+    @State private var borderCache: [String: [MKPolygon]] = [:]
+    @State private var borderSessionID: UUID?
+    @State private var unavailableBorders: Set<String> = []
+
+    private var borderCodes: [String] {
+        regionFilter.selectedCodes?.sorted() ?? regionFilter.options
+    }
+
+    private var showsBorderFilter: Bool {
+        return settings.beaconBackend?.serverInfo.supportsRegionBorders == true &&
+            (borderSessionID != settings.sourceSession.id || borderCodes.isEmpty ||
+             borderCodes.contains { !unavailableBorders.contains($0) })
+    }
+
+    private var visibleBorders: [MKPolygon] {
+        // MapKit includes polygons in its automatic content fit. Wait for the map's existing
+        // region framing before drawing them so enabling the overlay never zooms the camera.
+        guard hasCenteredCamera || cameraPosition.positionedByUser, nodeFilters.regionOutlines == true,
+              borderSessionID == settings.sourceSession.id, showsBorderFilter else { return [] }
+        return borderCodes.flatMap { borderCache[$0] ?? [] }
+    }
+
+    private func loadBorders() async {
+        guard isTabActive, nodeFilters.regionOutlines == true,
+              let backend = settings.beaconBackend,
+              backend.serverInfo.supportsRegionBorders else { return }
+        let sourceID = backend.sourceSession.id
+        if borderSessionID != sourceID {
+            borderCache.removeAll()
+            unavailableBorders.removeAll()
+            borderSessionID = sourceID
+        }
+        for code in borderCodes where borderCache[code] == nil && !unavailableBorders.contains(code) {
+            do {
+                let border = try await backend.regionReader.border(iata: code)
+                guard !Task.isCancelled, backend.sourceSession.isCurrent else { return }
+                switch border {
+                case .available(let border):
+                    borderCache[code] = border?.geometry.polygons.compactMap(Self.borderPolygon) ?? []
+                case .unavailable:
+                    unavailableBorders.insert(code)
+                }
+            } catch is CancellationError {
+                return
+            } catch BeaconAPIError.rateLimited {
+                return
+            } catch {
+                // A failed border should not prevent drawing the other selected regions.
+                continue
+            }
+        }
+    }
+
+    private static func borderPolygon(_ rings: [[[Double]]]) -> MKPolygon? {
+        func coordinates(_ ring: [[Double]]) -> [CLLocationCoordinate2D]? {
+            let points = ring.compactMap { point -> CLLocationCoordinate2D? in
+                guard point.count >= 2, BeaconRegionReader.IATA.valid(latitude: point[1], longitude: point[0])
+                else { return nil }
+                return CLLocationCoordinate2D(latitude: point[1], longitude: point[0])
+            }
+            return points.count == ring.count && points.count >= 4 ? points : nil
+        }
+        guard let exterior = rings.first.flatMap(coordinates) else { return nil }
+        let holes = rings.dropFirst().compactMap(coordinates).map { MKPolygon(coordinates: $0, count: $0.count) }
+        return MKPolygon(coordinates: exterior, count: exterior.count, interiorPolygons: holes)
+    }
     @State private var filteredNodeCount = 0
     @State private var locationManager = MapLocationManager()
     @State private var userLocation: CLLocationCoordinate2D?
@@ -104,6 +170,7 @@ struct MapScreen: View {
     /// The replay request every-node lookup was last loaded for (see `replayLeavesLoadedNodes`).
     @State private var replayNodesRequestID: UUID?
     @State private var loadedAnalyzerSessionID: UUID?
+    @State private var loadedSourcePresentationID: UUID?
     @State private var lastFramedMapScopeID: String?
     @State private var displayUpdateTask: Task<Void, Never>?
     @State private var incomingEventTask: Task<Void, Never>?
@@ -535,7 +602,7 @@ struct MapScreen: View {
                         HStack(spacing: 8) {
                             MapRegionScopeControl()
                             MapNodeFilterButton(
-                                activeFilterCount: nodeFilters.activeFilterCount,
+                                activeFilterCount: nodeFilters.activeFilterCount - (nodeFilters.regionOutlines == true && !showsBorderFilter ? 1 : 0),
                                 action: { isMapFiltersPresented = true }
                             )
                             MapKeyButton { isMapKeyPresented = true }
@@ -735,7 +802,8 @@ struct MapScreen: View {
             MapNodeFilterSheet(
                 filters: $nodeFilters,
                 observers: mapObserverOptions,
-                hasRepeaterStatuses: !currentRepeaterStatuses.isEmpty
+                hasRepeaterStatuses: !currentRepeaterStatuses.isEmpty,
+                showsRegionOutlines: showsBorderFilter
             )
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
@@ -793,19 +861,22 @@ struct MapScreen: View {
             repeaterStatuses = catalog.reportedStatuses
             updateDisplayedNodes()
         }
-        .onChange(of: mapLoadTaskID) { previewNode = nil }
+        .task(id: "\(settings.sourceSession.id)|\(isTabActive)|\(nodeFilters.regionOutlines == true)|\(borderCodes.joined(separator: ","))") {
+            await loadBorders()
+        }
+        .onChange(of: mapFramingID) { previewNode = nil }
         .task(id: mapLoadTaskID) {
             let sourceHost = settings.host
             let sourceSessionID = settings.sourceSession.id
             let selectedRegion = regionFilter.selectedRegion
-            let mapScopeID = mapLoadTaskID
+            let mapScopeID = mapFramingID
             let shouldFrameMapScope = lastFramedMapScopeID != mapScopeID
             isChangingRegion = true
-            let analyzerChanged = loadedAnalyzerSessionID != sourceSessionID
+            let analyzerChanged = loadedSourcePresentationID != settings.sourcePresentationID
 
             if analyzerChanged {
                 nodeFilters = MapNodeFilterSelection.persisted(for: sourceHost)
-            } else {
+            } else if shouldFrameMapScope {
                 // An observer belongs to one region, so changing scope resets
                 // an observer selection that may no longer be available.
                 nodeFilters.selectedObserverID = nil
@@ -826,8 +897,9 @@ struct MapScreen: View {
                 }
             }
 
+            loadedAnalyzerSessionID = sourceSessionID
             if analyzerChanged {
-                loadedAnalyzerSessionID = sourceSessionID
+                loadedSourcePresentationID = settings.sourcePresentationID
                 viewModel.resetForAnalyzerSource()
                 iataCoordinates = [:]
                 iataRadiusKm = [:]
@@ -904,7 +976,7 @@ struct MapScreen: View {
                   signature == sourceRegionViewportSignature,
                   let viewport = sourceRegionViewport else { return }
             moveCamera(to: viewport)
-            lastFramedMapScopeID = mapLoadTaskID
+            lastFramedMapScopeID = mapFramingID
         }
         // Watched from a hidden child view: reading the feed's counters here would re-evaluate
         // the whole map, markers and all, on every packet.
@@ -1136,6 +1208,12 @@ struct MapScreen: View {
 
         MapReader { proxy in
             Map(position: $cameraPosition, scope: mapScope) {
+                ForEach(visibleBorders, id: \.self) { polygon in
+                    MapPolygon(polygon)
+                        .foregroundStyle(.blue.opacity(0.06))
+                        .stroke(.blue.opacity(0.45), lineWidth: 1)
+                        .mapOverlayLevel(level: .aboveRoads)
+                }
                 ForEach(truePositionDots) { node in
                     Annotation("", coordinate: node.truePosition, anchor: .center) {
                         // Neutral, since several nodes can share it.
@@ -2812,7 +2890,7 @@ struct MapScreen: View {
     private var sourceRegionViewportSignature: String? {
         guard let viewport = sourceRegionViewport else { return nil }
         return [
-            settings.sourceSession.id.uuidString,
+            settings.sourcePresentationID.uuidString,
             String(viewport.latitude),
             String(viewport.longitude),
             String(viewport.latitudeDelta),
@@ -2821,8 +2899,12 @@ struct MapScreen: View {
     }
 
     private var mapLoadTaskID: String {
+        "\(settings.sourceSession.id)|\(mapFramingID)"
+    }
+
+    private var mapFramingID: String {
         [
-            settings.sourceSession.id.uuidString,
+            settings.sourcePresentationID.uuidString,
             regionFilter.selectedRegion ?? "all",
             communitySourceViewportSignature ?? "server-default"
         ].joined(separator: "|")
@@ -4173,9 +4255,10 @@ private struct MapNodeFilterSelection: Codable, Equatable {
     var activityFilter: MapNodeActivityFilter = .all
     var selectedObserverID: String?
     var reportedStatus: String?
+    var regionOutlines: Bool?
 
     var isFiltering: Bool {
-        !selectedRoles.isEmpty || activityFilter != .all || selectedObserverID != nil || reportedStatus != nil
+        !selectedRoles.isEmpty || activityFilter != .all || selectedObserverID != nil || reportedStatus != nil || regionOutlines == true
     }
 
     var activeFilterCount: Int {
@@ -4183,6 +4266,7 @@ private struct MapNodeFilterSelection: Codable, Equatable {
             + (activityFilter == .all ? 0 : 1)
             + (selectedObserverID == nil ? 0 : 1)
             + (reportedStatus == nil ? 0 : 1)
+            + (regionOutlines == true ? 1 : 0)
     }
 
     static func persisted(for analyzerHost: String) -> Self {
@@ -4441,6 +4525,7 @@ private struct MapNodeFilterSheet: View {
     @Binding var filters: MapNodeFilterSelection
     let observers: [MapObserverOption]
     let hasRepeaterStatuses: Bool
+    let showsRegionOutlines: Bool
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
@@ -4468,6 +4553,16 @@ private struct MapNodeFilterSheet: View {
                     selectedObserverTitle: selectedObserverTitle,
                     action: { isObserverPickerPresented = true }
                 )
+
+                if showsRegionOutlines {
+                    Section {
+                        Toggle("Region outlines", isOn: Binding(
+                            get: { filters.regionOutlines == true },
+                            set: { filters.regionOutlines = $0 ? true : nil }
+                        ))
+                    }
+                    .instrumentListRows()
+                }
 
                 if filters.isFiltering {
                     Section {
@@ -4771,7 +4866,7 @@ private struct MapObserverPickerSheet: View {
     }
 }
 
-private struct MapNodeSearchSheet: View {
+struct MapNodeSearchSheet: View {
     let nodes: [MeshNode]
     let statuses: [String: String]
     let savedNodes: Set<String>
@@ -4829,8 +4924,8 @@ private struct MapNodeSearchSheet: View {
                 } else {
                     List(results) { node in
                         Button {
-                            dismiss()
                             selectNode(node)
+                            dismiss()
                         } label: {
                             MapNodeSearchRow(
                                 name: node.name ?? String(localized: "Unnamed Node"),

@@ -17,6 +17,8 @@ final class AnalyzerSettings {
     private(set) var sourceIsReady = false
     private(set) var sourceResolutionID = UUID()
     private var resolvingID: UUID?
+    private var refreshingBeaconSessionID: UUID?
+    private(set) var sourcePresentationID = UUID()
 
     var host: String {
         didSet {
@@ -52,12 +54,14 @@ final class AnalyzerSettings {
         resolvingID = resolutionID
         defer { if resolvingID == resolutionID { resolvingID = nil } }
         let capturedSession = sourceSession
+        var hasRememberedBeacon = false
         do {
             let client = try BeaconAPIClient(baseURL: baseURL, sourceSession: capturedSession, session: session)
             let remembered = await catalog.knownInfo(for: client)
             try capturedSession.check()
             guard sourceResolutionID == resolutionID else { return }
             if let remembered {
+                hasRememberedBeacon = true
                 try selectBeacon(verifiedServerInfo: remembered, expectedSessionID: capturedSession.id, session: session)
             } else if beaconBackend != nil {
                 try beaconBackend?.serverInfo.requireSupported()
@@ -85,6 +89,42 @@ final class AnalyzerSettings {
             backendSelectionError = error is CancellationError
                 ? String(localized: "Source detection was interrupted. Retry to continue.") : error.localizedDescription
         }
+        if hasRememberedBeacon && sourceResolutionID == resolutionID && !Task.isCancelled {
+            await refreshBeaconInfo(catalog: catalog, session: session)
+        }
+    }
+
+    @MainActor
+    func refreshBeaconInfo(catalog: BeaconServerCatalog = .shared, session: URLSession = .shared) async {
+        let captured = sourceSession
+        let resolutionID = sourceResolutionID
+        guard captured.isCurrent, refreshingBeaconSessionID != captured.id,
+              let client = try? BeaconAPIClient(baseURL: baseURL, sourceSession: captured, session: session) else { return }
+        refreshingBeaconSessionID = captured.id
+        defer { if refreshingBeaconSessionID == captured.id { refreshingBeaconSessionID = nil } }
+        guard await catalog.knownInfo(for: client) != nil, isCurrentRefresh(captured, resolutionID) else { return }
+        do {
+            let info = try await catalog.resolve(using: client, refreshKnown: true)
+            guard isCurrentRefresh(captured, resolutionID) else { return }
+            try selectBeacon(verifiedServerInfo: info, expectedSessionID: captured.id, session: session,
+                             preservePresentation: true)
+            backendSelectionError = nil
+            sourceIsReady = true
+        } catch let error as BeaconAPIError {
+            guard case .unsupportedVersion = error, isCurrentRefresh(captured, resolutionID) else { return }
+            sourceIsReady = false
+            backendSelectionError = error.localizedDescription
+            if beaconBackend != nil {
+                beaconBackend = nil
+                renewSourceSession()
+            }
+        } catch {
+            // The verified backend remains usable when a refresh fails.
+        }
+    }
+
+    private func isCurrentRefresh(_ captured: AnalyzerSourceSession, _ resolutionID: UUID) -> Bool {
+        !Task.isCancelled && sourceResolutionID == resolutionID && sourceSession.id == captured.id && captured.isCurrent
     }
 
     /// The positive CoreScope check required before a custom host is treated as CoreScope.
@@ -98,6 +138,7 @@ final class AnalyzerSettings {
     func renewSourceSession() {
         sourceSession.invalidate()
         sourceSession = AnalyzerSourceSession()
+        sourcePresentationID = UUID()
         if let previous = beaconBackend {
             do {
                 beaconBackend = try BeaconBackend(client: previous.client.replacingSourceSession(sourceSession),
@@ -112,7 +153,8 @@ final class AnalyzerSettings {
     }
 
     func selectBeacon(
-        verifiedServerInfo: BeaconServerInfo, expectedSessionID: UUID, session: URLSession = .shared
+        verifiedServerInfo: BeaconServerInfo, expectedSessionID: UUID, session: URLSession = .shared,
+        preservePresentation: Bool = false
     ) throws {
         try sourceSession.check()
         guard sourceSession.id == expectedSessionID else { throw CancellationError() }
@@ -125,6 +167,7 @@ final class AnalyzerSettings {
         beaconBackend = backend
         backendSelectionError = nil
         sourceSession = nextSession
+        if !preservePresentation { sourcePresentationID = UUID() }
     }
 
     var baseURL: URL {

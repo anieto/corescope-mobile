@@ -7,6 +7,7 @@ struct PacketDetailResponse: Codable, Sendable {
     let observations: [PacketObservation]
     /// A channel message the server decrypted (Beacon), not part of CoreScope's response.
     var decryptedMessage: DecryptedPacketMessage? = nil
+    var brokers: [String] = []
 
     enum CodingKeys: String, CodingKey {
         case packet, path, observations

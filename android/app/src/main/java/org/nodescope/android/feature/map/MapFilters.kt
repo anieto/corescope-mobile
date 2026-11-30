@@ -34,9 +34,10 @@ data class MapFilters(
     val activity: ActivityFilter = ActivityFilter.ALL,
     val observerId: String? = null,
     val reportedStatus: String? = null,
+    val regionOutlines: Boolean = false,
 ) {
-    val isFiltering: Boolean get() = roles.isNotEmpty() || activity != ActivityFilter.ALL || observerId != null || reportedStatus != null
-    val activeCount: Int get() = listOf(roles.isNotEmpty(), activity != ActivityFilter.ALL, observerId != null, reportedStatus != null).count { it }
+    val isFiltering: Boolean get() = roles.isNotEmpty() || activity != ActivityFilter.ALL || observerId != null || reportedStatus != null || regionOutlines
+    val activeCount: Int get() = listOf(roles.isNotEmpty(), activity != ActivityFilter.ALL, observerId != null, reportedStatus != null, regionOutlines).count { it }
 
     /** A node with no last-heard time never matches an activity window. */
     fun shows(node: MeshNode, now: Long): Boolean =

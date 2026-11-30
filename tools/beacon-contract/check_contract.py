@@ -11,6 +11,8 @@ Exit status 1 when anything FAILs.
 """
 import json
 import sys
+import time
+import urllib.parse
 import urllib.error
 import urllib.request
 
@@ -24,7 +26,7 @@ def get(path):
                                  headers={"User-Agent": "NodeScope-contract-check/1.0", "Accept": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
-            return r.status, json.loads(r.read())
+            return r.status, json.loads(r.read()) if r.status != 204 else None
     except urllib.error.HTTPError as e:
         try:
             return e.code, json.loads(e.read())
@@ -57,6 +59,38 @@ def main():
 
     _, iatas = get("iatas")
     check("FAIL", isinstance(iatas, list) and (not iatas or ("lat" in iatas[0] and "lon" in iatas[0])), "/iatas coordinates are lat/lon")
+
+    status, ticket = get("ws-ticket")
+    check("FAIL", status == 200 and isinstance(ticket, dict)
+          and bool(ticket.get("ticket")) and isinstance(ticket.get("expiresAt"), int)
+          and ticket["expiresAt"] > time.time() * 1000,
+          f"/ws-ticket returns a fresh ticket (HTTP {status})")
+
+    code = next((entry.get("iata") for entry in iatas or [] if entry.get("iata")), None)
+    if code:
+        status, border = get(f"iatas/{code}/border")
+        check("FAIL", status == 204 or (status == 200 and isinstance(border, dict)
+              and border.get("type") == "Feature"
+              and (border.get("geometry") or {}).get("type") in ("Polygon", "MultiPolygon")
+              and isinstance(border.get("bbox"), list)),
+              f"/iatas/{code}/border returns GeoJSON or no content (HTTP {status})")
+    else:
+        check("NOTE", False, "/iatas has no code to check for a border")
+
+    keys = list(dict.fromkeys(n["publicKey"][:2].lower() for n in items if n.get("publicKey")))
+    if len(keys) >= 2:
+        query = {"from": keys[0], "to": keys[1]}
+        if code:
+            query["iatas"] = code
+        status, routes = get("routes/search?" + urllib.parse.urlencode(query))
+        check("FAIL", status == 200 and isinstance(routes, list) and len(routes) <= 500
+              and all(r.get("hopCount") == len(r.get("hops", [])) and isinstance(r.get("lastSeen"), int)
+                      for r in routes)
+              and routes == sorted(routes, key=lambda r: r["hopCount"]),
+              f"/routes/search returns at most 500 routes, shortest first (HTTP {status}, "
+              f"{len(routes) if isinstance(routes, list) else 0} results)")
+    else:
+        check("NOTE", False, "/nodes has too few distinct prefixes to check /routes/search")
 
     _, observers = get("observers?limit=50")
     obs = (observers or {}).get("items") or []

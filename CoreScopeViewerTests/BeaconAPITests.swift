@@ -349,6 +349,38 @@ struct BeaconAPITests {
         #expect(restarted.sourceSession.id != originalID)
     }
 
+    @Test(arguments: [200, 503])
+    @MainActor func rememberedBeaconRefreshUpdatesCapabilityGates(status: Int) async throws {
+        let suite = "BeaconRefresh-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let catalog = BeaconServerCatalog(suiteName: suite)
+        let oldInfo = BeaconServerInfo(serverVersion: "2.2.0")
+        let oldSession = Self.session(targets: ["/api/v1/info"], body: #"{"serverVersion":"2.2.0"}"#)
+        let newSession = Self.session(targets: ["/api/v1/info"], status: status, body: #"{"serverVersion":"2.3.4"}"#)
+        defer { oldSession.invalidateAndCancel(); newSession.invalidateAndCancel() }
+        let settings = AnalyzerSettings()
+        let oldClient = try BeaconAPIClient(baseURL: settings.baseURL, sourceSession: settings.sourceSession, session: oldSession)
+        _ = try await catalog.probe(using: oldClient)
+        try settings.selectBeacon(verifiedServerInfo: oldInfo, expectedSessionID: settings.sourceSession.id)
+        let oldSourceSession = settings.sourceSession
+        let presentationID = settings.sourcePresentationID
+
+        await settings.resolveSource(knownCoreScope: true, catalog: catalog, session: newSession)
+        let refreshed = try #require(settings.beaconBackend?.serverInfo)
+        #expect(refreshed.serverVersion == (status == 200 ? "2.3.4" : "2.2.0"))
+        #expect(refreshed.supportsRouteSearch == (status == 200))
+        #expect(refreshed.supportsRegionBorders == (status == 200))
+        #expect(settings.sourceIsReady && settings.backendSelectionError == nil)
+        #expect(oldSourceSession.isCurrent == (status != 200))
+        #expect(settings.sourcePresentationID == presentationID)
+        #expect(await catalog.knownInfo(for: oldClient) == refreshed)
+
+        let updatedID = settings.sourceSession.id
+        await settings.refreshBeaconInfo(catalog: catalog, session: newSession)
+        #expect(settings.sourceSession.id == updatedID)
+    }
+
     @Test @MainActor func knownLegacySourceDoesNotRequireBeaconProbe() async throws {
         let suite = "CoreScopeStartup-\(UUID())"
         let defaults = try #require(UserDefaults(suiteName: suite))
@@ -1181,6 +1213,142 @@ struct BeaconAPITests {
         await #expect(throws: BeaconAPIError.self) {
             _ = try await reader.packetPage(region: nil, pageSize: 1, payloadType: nil, cursor: nil)
         }
+    }
+
+    @Test(arguments: [false, true])
+    func packetDetailReadsOptionalBrokerNames(includesBrokers: Bool) async throws {
+        var body = try Self.fixtureBody("packet-detail")
+        let hash = try #require(body["packetHash"] as? String)
+        if includesBrokers { body["brokers"] = ["Texas", "Colorado"] }
+        let json = try JSONSerialization.data(withJSONObject: body)
+        let session = Self.session(targets: ["/api/v1/packets/\(hash)"], body: String(decoding: json, as: UTF8.self))
+        defer { session.invalidateAndCancel() }
+        let reader = try BeaconPacketReader(client: Self.client(session), verifiedServerInfo: .init(serverVersion: "2.3.4"))
+        let detail = try await reader.packetDetail(hash: hash)
+        #expect(detail.brokers == (includesBrokers ? ["Texas", "Colorado"] : []))
+    }
+
+    @Test func borderDecodesPolygonAndMultiPolygon() throws {
+        let ring = "[[-97,29],[-96,29],[-96,30],[-97,29]]"
+        let polygon = "[\(ring)]"
+        for (type, coordinates, count) in [("Polygon", polygon, 1), ("MultiPolygon", "[\(polygon),\(polygon)]", 2)] {
+            let json = """
+                {"type":"Feature","bbox":[-97,29,-96,30],"geometry":{"type":"\(type)","coordinates":\(coordinates)}}
+                """
+            let feature = try JSONDecoder().decode(BeaconRegionReader.Border.self, from: Data(json.utf8))
+            #expect(feature.geometry.polygons.count == count)
+            #expect(feature.geometry.polygons[0][0][0] == [-97, 29])
+        }
+    }
+
+    @Test func borderNoContentDecodesAsAbsent() async throws {
+        let session = Self.session(targets: ["/api/v1/iatas/SAT/border"], status: 204)
+        defer { session.invalidateAndCancel() }
+        let client = try Self.client(session)
+        let feature: BeaconRegionReader.Border? = try await client.get(["iatas", "SAT", "border"], decodeNoContent: true)
+        #expect(feature == nil)
+    }
+
+    @Test func recordedRoutesUseFourBytesWhenHashSizeIsMissing() async throws {
+        let source = "aabbccdd" + String(repeating: "1", count: 56)
+        let target = "ac45eeff" + String(repeating: "2", count: 56)
+        let fromPath = "/api/v1/nodes?pubkey=\(source)"
+        let toPath = "/api/v1/nodes?pubkey=\(target)"
+        let search = "/api/v1/routes/search?from=aabbccdd&to=ac45eeff&iatas=DEN"
+        let fixtures: [String: Any] = [
+            fromPath: ["items": [], "hasMore": false],
+            toPath: ["items": [], "hasMore": false],
+            search: [[
+                "hopCount": 2, "lastSeen": 10,
+                "hops": [
+                    ["hashBytes": "aabb", "node": ["publicKey": source]],
+                    ["hashBytes": "ac45", "node": ["publicKey": target]]
+                ]
+            ]]
+        ]
+        let json = String(decoding: try JSONSerialization.data(withJSONObject: fixtures), as: UTF8.self)
+        let session = Self.session(targets: [fromPath, toPath, search], routes: json)
+        defer { session.invalidateAndCancel() }
+        let backend = try BeaconBackend(client: Self.client(session), verifiedServerInfo: .init(serverVersion: "2.3.4"))
+        let routes = try await backend.recordedRoutes(from: source, to: target, region: "DEN")
+        #expect(routes?.count == 1)
+    }
+
+    @Test func unfilteredRouteSearchChecksAllCrossingRegions() async throws {
+        let source = "c5795c2d" + String(repeating: "1", count: 56)
+        let target = "d30b22c1" + String(repeating: "2", count: 56)
+        let fromPath = "/api/v1/nodes?pubkey=\(source)"
+        let toPath = "/api/v1/nodes?pubkey=\(target)"
+        let search = "/api/v1/routes/search?from=c5795c2d&to=d30b22c1"
+        let cross = "/api/v1/routes/cross?fromHash=c5795c2d&toHash=d30b22c1"
+        func nodePage(key: String, area: String) -> [String: Any] {
+            ["items": [["id": UUID().uuidString.lowercased(), "publicKey": key, "nodeType": 2,
+                        "iatas": [["iata": area, "lastHeard": 100]]]], "hasMore": false]
+        }
+        let fixtures: [String: Any] = [
+            fromPath: nodePage(key: source, area: "FNL"),
+            toPath: nodePage(key: target, area: "PUB"),
+            search: [],
+            cross: [[
+                "totalHops": 2, "crossHop": ["lastSeen": 10],
+                "sourceSegment": [["hashBytes": "c579", "node": ["publicKey": source]]],
+                "targetSegment": [["hashBytes": "d30b", "node": ["publicKey": target]]]
+            ]]
+        ]
+        let json = String(decoding: try JSONSerialization.data(withJSONObject: fixtures), as: UTF8.self)
+        let session = Self.session(targets: [fromPath, toPath, search, cross], routes: json)
+        defer { session.invalidateAndCancel() }
+        let backend = try BeaconBackend(client: Self.client(session), verifiedServerInfo: .init(serverVersion: "2.3.4"))
+        let routes = try await backend.recordedRoutes(from: source, to: target, region: nil)
+        #expect(routes?.count == 1)
+    }
+
+    @Test func recordedRoutesRejectResolvedPrefixCollisions() throws {
+        let source = "aa" + String(repeating: "1", count: 62)
+        let target = "bb" + String(repeating: "2", count: 62)
+        let otherSource = "aa" + String(repeating: "3", count: 62)
+        let otherTarget = "bb" + String(repeating: "4", count: 62)
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .millisecondsSince1970
+
+        func route(_ first: String?, _ last: String?) throws -> BeaconRecordedRoute {
+            func hop(_ prefix: String, _ key: String?) -> [String: Any] {
+                var hop: [String: Any] = ["hashBytes": prefix]
+                if let key { hop["node"] = ["publicKey": key] }
+                return hop
+            }
+            let data = try JSONSerialization.data(withJSONObject: [
+                "hopCount": 2, "lastSeen": 10, "hops": [hop("aa", first), hop("bb", last)]
+            ])
+            return try decoder.decode(BeaconRecordedRoute.WithinRegion.self, from: data).route
+        }
+
+        #expect(try route(source.uppercased(), target).matchesEndpoints(source: source, target: target))
+        #expect(try route(nil, target).matchesEndpoints(source: source, target: target))
+        #expect(try route(source, nil).matchesEndpoints(source: source, target: target))
+        #expect(try !route(otherSource, target).matchesEndpoints(source: source, target: target))
+        #expect(try !route(source, otherTarget).matchesEndpoints(source: source, target: target))
+    }
+
+    @Test func routesDecodeTrimmedAndCrossRegionHops() throws {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .millisecondsSince1970
+        let hops = #"[{"hashBytes":"aa","node":{"name":"First","latitude":29,"longitude":-97}},{"hashBytes":"bb"}]"#
+        let within = """
+            {"hopCount":2,"lastSeen":1791664682240,"hops":\(hops)}
+            """
+        let cross = """
+            {"totalHops":4,"sourceSegment":\(hops),"targetSegment":\(hops),"crossHop":{"lastSeen":1791664682240}}
+            """
+        let route = try decoder.decode(BeaconRecordedRoute.WithinRegion.self, from: Data(within.utf8)).route
+        let crossing = try decoder.decode(BeaconRecordedRoute.CrossRegion.self, from: Data(cross.utf8)).route
+        #expect(route.hopCount == 2)
+        #expect(route.hops.first?.node?.latitude == 29)
+        #expect(route.hops.first?.node?.longitude == -97)
+        #expect(route.hops.map(\.label) == ["First", "BB"])
+        #expect(crossing.hopCount == 4)
+        #expect(crossing.hops.map(\.label) == ["First", "BB", "First", "BB"])
+        #expect(route.lastSeen == crossing.lastSeen)
     }
 
     @Test func packetDetailUsesRecordedObservationsNotInventedPacketIDs() async throws {
@@ -2017,6 +2185,25 @@ struct BeaconAPITests {
         #expect(throws: APIError.self) { _ = try BeaconLiveProtocol.decode(Data(#"{"v":1,"type":"subscribed"}"#.utf8)) }
     }
 
+    @Test(arguments: [200, 404, 500])
+    @MainActor func liveTransportRequestsTicketBeforeUpgrade(status: Int) async throws {
+        let session = Self.session(targets: ["/api/v1/ws-ticket"], status: status,
+                                   body: #"{"ticket":"fresh","expiresAt":4102444800000}"#)
+        defer { session.invalidateAndCancel() }
+        var request: URLRequest?
+        let transport = try BeaconLiveTransport(
+            client: Self.client(session), verifiedServerInfo: .init(serverVersion: "2.3.4"),
+            makeSocket: {
+                request = $0
+                return BeaconTestSocket()
+            }
+        )
+        defer { transport.disconnect() }
+        transport.connect()
+        try await Self.waitUntil { request != nil }
+        #expect(request?.value(forHTTPHeaderField: "X-Beacon-Ticket") == (status == 200 ? "fresh" : nil))
+    }
+
     @Test @MainActor func liveTransportSendsDemandAndStopsOnSourceSwitch() async throws {
         let session = Self.session(targets: [])
         defer { session.invalidateAndCancel() }
@@ -2024,7 +2211,7 @@ struct BeaconAPITests {
         let socket = BeaconTestSocket()
         var connectedURL: URL?
         let transport = try BeaconLiveTransport(client: client, verifiedServerInfo: .init(serverVersion: "2.0.3"), makeSocket: {
-            connectedURL = $0
+            connectedURL = $0.url
             return socket
         })
         defer { transport.disconnect() }
@@ -2040,15 +2227,17 @@ struct BeaconAPITests {
     }
 
     @Test @MainActor func liveTransportPingsAndReconnectsAfterMissingHello() async throws {
-        let session = Self.session(targets: [])
+        let session = Self.session(targets: ["/api/v1/ws-ticket"], body: "rotate-test-ticket")
         defer { session.invalidateAndCancel() }
         let clock = BeaconTestClock()
         let first = BeaconTestSocket()
         let second = BeaconTestSocket()
         var connections = 0
+        var tickets: [String] = []
         let transport = try BeaconLiveTransport(
             client: Self.client(session), verifiedServerInfo: .init(serverVersion: "2.0.3"),
-            makeSocket: { _ in
+            makeSocket: { request in
+                if let ticket = request.value(forHTTPHeaderField: "X-Beacon-Ticket") { tickets.append(ticket) }
                 connections += 1
                 if connections == 1 { return first }
                 second.push(#"{"v":1,"type":"hello"}"#)
@@ -2065,6 +2254,7 @@ struct BeaconAPITests {
         try await Self.waitUntil { second.sent.contains { $0["type"] as? String == "ping" } }
         #expect(first.closed)
         #expect(connections == 2)
+        #expect(tickets.count == 2 && Set(tickets).count == 2)
         #expect(second.sent.contains { $0["type"] as? String == "subscribe" })
     }
 
@@ -2554,7 +2744,12 @@ private final class BeaconFixtureProtocol: URLProtocol, @unchecked Sendable {
                 }
                 data = try JSONSerialization.data(withJSONObject: body)
             } else {
-                data = Data((request.value(forHTTPHeaderField: "X-Test-Body") ?? "{}").utf8)
+                let body = request.value(forHTTPHeaderField: "X-Test-Body") ?? "{}"
+                if body == "rotate-test-ticket" {
+                    data = Data(#"{"ticket":"\#(UUID())","expiresAt":4102444800000}"#.utf8)
+                } else {
+                    data = Data(body.utf8)
+                }
             }
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: data)

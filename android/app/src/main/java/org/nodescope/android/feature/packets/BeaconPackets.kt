@@ -213,6 +213,9 @@ fun BeaconPacketDetailScreen(feed: LiveFeedState, browse: BrowseRepository?, hos
                 DetailRow(stringResource(R.string.packets_type), typeName)
                 DetailRow(stringResource(R.string.packets_hash), hash, monospace = true)
                 DetailRow(stringResource(R.string.packets_observations), maxOf(current?.observationCount ?: 0, row?.observationCount ?: 0).toString(), learn = GlossaryTerm.OBSERVATION)
+                current?.brokers?.takeIf { it.isNotEmpty() }?.let { brokers ->
+                    DetailRow(stringResource(R.string.packets_received_via), brokers.joinToString(", "), monospace = true)
+                }
             }
         }
         current?.decryptedMessage?.let { message ->

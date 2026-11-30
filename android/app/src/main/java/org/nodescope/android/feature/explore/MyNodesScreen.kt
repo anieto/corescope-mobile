@@ -35,7 +35,8 @@ import java.util.Date
 /** Activity only; visit comparisons are committed when the Changes presentation is connected. */
 @Composable
 fun MyNodesScreen(host: String, library: NodeLibrary, acquire: () -> MyNodesRepositories,
-                  onNode: (String) -> Unit, onObserver: (String, String) -> Unit, sourceName: String? = null) {
+                  onNode: (String) -> Unit, onObserver: (String, String) -> Unit, sourceName: String? = null,
+                  sourceSessionId: java.util.UUID? = null) {
     val resources = LocalResources.current
     val nodes = library.favorites.filter { it.kind == SavedKind.NODE }
     val observers = library.favorites.filter { it.kind == SavedKind.OBSERVER }
@@ -49,7 +50,7 @@ fun MyNodesScreen(host: String, library: NodeLibrary, acquire: () -> MyNodesRepo
     val currentAcquire by rememberUpdatedState(acquire)
     val now = rememberNow()
     var showsHelp by remember { mutableStateOf(false) }
-    LaunchedEffect(host, nodes.map { it.entityId }, observers.map { it.entityId }, revision, lifecycle) {
+    LaunchedEffect(host, sourceSessionId, nodes.map { it.entityId }, observers.map { it.entityId }, revision, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             if (nodes.isEmpty() && observers.isEmpty()) { rows = emptyMap(); catalog = null; return@repeatOnLifecycle }
             loading = true

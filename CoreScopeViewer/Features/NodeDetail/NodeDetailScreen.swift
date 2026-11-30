@@ -29,6 +29,10 @@ struct NodeDetailScreen: View {
     @State private var repeaterMetadata: RepeaterMetadata?
     @State private var metadataSourceID: UUID?
     @State private var showsFieldTools = false
+    @State private var showsRouteDestinationPicker = false
+    @State private var pendingRouteDestination: MeshNode?
+    @State private var routeDestination: MeshNode?
+    @State private var routesUnavailable = false
     @State private var showsNodeVision = false
     @State private var showsWatchSettings = false
     @State private var watchTask: Task<Void, Never>?
@@ -132,6 +136,31 @@ struct NodeDetailScreen: View {
                 }
 
                 nodeVisionActions
+
+                if settings.beaconBackend?.serverInfo.supportsRouteSearch == true && !routesUnavailable {
+                    Button {
+                        pendingRouteDestination = nil
+                        showsRouteDestinationPicker = true
+                    } label: {
+                        Label("Routes to…", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                    }
+                    .buttonStyle(StandaloneActionButtonStyle())
+                    .sheet(isPresented: $showsRouteDestinationPicker, onDismiss: {
+                        // Present results after the picker leaves the presentation stack.
+                        routeDestination = pendingRouteDestination
+                        pendingRouteDestination = nil
+                    }) {
+                        MapNodeSearchSheet(
+                            nodes: nodeCatalogViewModel.nodes.filter { $0.publicKey != displayedNode.publicKey },
+                            statuses: [:], savedNodes: [],
+                            selectNode: { pendingRouteDestination = $0 }
+                        )
+                        .task {
+                            nodeCatalogViewModel.configure(settings: settings)
+                            await nodeCatalogViewModel.loadNodes(region: nil)
+                        }
+                    }
+                }
 
                 if settings.beaconBackend != nil {
                     BeaconFeatureNotice(capability: .nodeHealth)
@@ -277,6 +306,23 @@ struct NodeDetailScreen: View {
         }
         .task(id: coreScopeRepeaterURL) {
             await refreshRepeaterActions()
+        }
+        .sheet(item: $routeDestination) { destination in
+            NavigationStack {
+                ScrollView {
+                    BeaconRecordedRoutesSection(source: displayedNode.publicKey,
+                        target: destination.publicKey, usesRegionSelection: false, showsHeading: false, onUnsupported: {
+                            routesUnavailable = true
+                            routeDestination = nil
+                        })
+                        .adaptiveContentWidth()
+                        .padding(16)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .meshPageBackground()
+                .navigationTitle("Recorded routes")
+                .toolbar { Button("Done") { routeDestination = nil } }
+            }
         }
         .sheet(isPresented: $showsRepeaterManagement, onDismiss: {
             Task {

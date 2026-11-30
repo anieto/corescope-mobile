@@ -10,6 +10,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.*
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import org.junit.Assert.*
 import org.junit.Test
 import org.nodescope.android.core.model.MeshNode
@@ -187,10 +188,35 @@ class BeaconLiveTest {
         client: BeaconApiClient,
         sockets: MutableList<TestSocket>,
         made: MutableList<String> = mutableListOf(),
-    ) = BeaconLiveTransport(client, info, backgroundScope, makeSocket = { url ->
-        made += url
+    ) = BeaconLiveTransport(client, info, backgroundScope, makeSocket = { request ->
+        made += request.url.toString().replaceFirst("https:", "wss:")
         sockets.removeAt(0)
-    }, now = { testScheduler.currentTime })
+    }, now = { testScheduler.currentTime }, fetchTicket = { null })
+
+    @Test fun requestsFreshTicketBeforeEveryUpgradeAndFallsBackOn404() = runTest {
+        val requests = mutableListOf<Request>()
+        var ticketRequests = 0
+        val transport = BeaconLiveTransport(
+            client(now = { testScheduler.currentTime }), info, backgroundScope,
+            makeSocket = { request ->
+                requests += request
+                TestSocket().apply { if (requests.size < 3) close() }
+            },
+            fetchTicket = {
+                when (++ticketRequests) {
+                    1 -> "first"
+                    2 -> "second"
+                    else -> throw BeaconApiException.Server(404, null)
+                }
+            },
+            sleep = { kotlinx.coroutines.delay(1) },
+        )
+        transport.connect()
+        advanceTimeBy(3)
+        assertEquals(3, ticketRequests)
+        assertEquals(listOf("first", "second", null), requests.map { it.header("X-Beacon-Ticket") })
+        transport.disconnect()
+    }
 
     @Test fun liveTransportSendsDemandAndStopsOnSourceSwitch() = runTest {
         val socket = TestSocket()

@@ -1,6 +1,134 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "No recorded routes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay rutas registradas"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhuma rota registrada"
+          }
+        }
+      }
+    },
+    "Hops: %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saltos: %lld"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saltos: %lld"
+          }
+        }
+      }
+    },
+    "Couldn’t load recorded routes." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron cargar las rutas registradas."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível carregar as rotas registradas."
+          }
+        }
+      }
+    },
+    "Beacon is busy. Try again later." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beacon está ocupado. Inténtalo de nuevo más tarde."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Beacon está ocupado. Tente novamente mais tarde."
+          }
+        }
+      }
+    },
+    "Beacon hasn’t recorded a route between these nodes." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beacon no ha registrado ninguna ruta entre estos nodos."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Beacon ainda não registrou uma rota entre esses nós."
+          }
+        }
+      }
+    },
+    "Recorded routes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rutas registradas"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rotas registradas"
+          }
+        }
+      }
+    },
+    "Routes to…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rutas hacia…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rotas até…"
+          }
+        }
+      }
+    },
+    "Region outlines" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contornos de regiones"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contornos das regiões"
+          }
+        }
+      }
+    },
     "%lld sources" : {
       "comment" : "Source count announced after the country section title in the analyzer picker.",
       "localizations" : {
@@ -18478,6 +18606,22 @@
         }
       }
     },
+    "No mapped hops" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay saltos con ubicación"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum salto com localização"
+          }
+        }
+      }
+    },
     "No mappable route was recorded for this packet." : {
       "localizations" : {
         "es" : {
@@ -22896,6 +23040,22 @@
         }
       }
     },
+    "Received via" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recibido a través de"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recebido via"
+          }
+        }
+      }
+    },
     "Received" : {
       "localizations" : {
         "es" : {
@@ -26787,6 +26947,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mostrar todos os %1$lld %2$@"
+          }
+        }
+      }
+    },
+    "Show all (%lld)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver todas (%lld)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver todas (%lld)"
           }
         }
       }

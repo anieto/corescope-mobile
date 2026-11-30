@@ -41,6 +41,7 @@ private const val REPLAY_POINTS = "nodescope-replay-points"
 private const val REPLAY_LABELS = "nodescope-replay-labels"
 private const val ROUTE_NODES = "nodescope-route-nodes"
 private const val ROUTE_NODE_POINTS = "nodescope-route-node-points"
+private const val REGION_BORDERS = "nodescope-region-borders"
 private const val ROUTE = "nodescope-route"
 private const val PACKET = "nodescope-packet"
 private const val USER_LOCATION = "nodescope-user-location"
@@ -308,6 +309,12 @@ private data class MapLibreOverlays(val style: Style) : MapOverlays {
     override fun setUserLocation(point: Coordinate?) {
         source(USER_LOCATION)?.setGeoJson(point?.let { FeatureCollection.fromFeatures(listOf(Feature.fromGeometry(it.point))) } ?: emptyFeatures)
     }
+    override fun setRegionBorders(polygons: List<List<List<Coordinate>>>) {
+        source(REGION_BORDERS)?.setGeoJson(FeatureCollection.fromFeatures(polygons.map { rings ->
+            Feature.fromGeometry(Polygon.fromLngLats(rings.map { ring -> ring.map { it.point } }))
+        }))
+    }
+
     override fun setSampleRoute(route: List<Coordinate>) {
         source(ROUTE)?.setGeoJson(if (route.size > 1)
             FeatureCollection.fromFeatures(listOf(Feature.fromGeometry(LineString.fromLngLats(route.map { it.point }))))
@@ -459,6 +466,12 @@ private fun addOverlays(style: Style, dark: Boolean) {
         circleStrokeColor(get("color")), circleStrokeWidth(get("width")), circleStrokeOpacity(get("opacity"))))
     style.addSource(GeoJsonSource("live-dots", emptyFeatures).apply { setOverrideSynchronousUpdate(true) })
     style.addLayer(CircleLayer("live-route-dots", "live-dots").withProperties(circleColor("#FFFFFF"), circleRadius(3.5f), circleStrokeColor(get("color")), circleStrokeWidth(1.5f)))
+    style.addSource(GeoJsonSource(REGION_BORDERS, emptyFeatures))
+    style.addLayerBelow(FillLayer("nodescope-region-fill", REGION_BORDERS)
+        .withProperties(fillColor("#299EFF"), fillOpacity(0.06f)), POINTS)
+    style.addLayerBelow(LineLayer("nodescope-region-outline", REGION_BORDERS)
+        .withProperties(lineColor("#299EFF"), lineOpacity(0.45f), lineWidth(1f)), POINTS)
+
     style.addSource(GeoJsonSource(ROUTE_NODES, emptyFeatures))
     // A live route's nodes light up white, ringed in the route's colour (iOS); a replay's keep
     // their role colour, faded outside the selected region.

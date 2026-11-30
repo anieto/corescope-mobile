@@ -10,6 +10,7 @@ import org.nodescope.android.core.model.MeshObserver
 import org.nodescope.android.core.network.*
 
 class MyNodesBaseRepositoryTest {
+
     private fun key(index: Int) = "a".repeat(56) + "%08x".format(index)
     private class Server {
         val calls = AtomicInteger()
@@ -50,7 +51,8 @@ class MyNodesBaseRepositoryTest {
         assertEquals(4, repo.observers().snapshot?.observers?.size)
         assertEquals(MyNodesCatalogCompleteness.PARTIAL, repo.observers().snapshot?.completeness)
         assertEquals(MyNodesBaseState.FETCHED, repo.observers().state)
-        repo.load((0 until 16).map(::key))
+        // Two lookups run at once, so which 16 keys win the budget varies; reload exactly those.
+        repo.load(rows.filter { it.state == MyNodesBaseState.FETCHED }.map { it.publicKey })
         assertEquals(MyNodesBaseState.CACHED, repo.observers().state)
         assertEquals(stamp, repo.observers().snapshot?.fetchedAt)
         assertEquals(16, server.calls.get())

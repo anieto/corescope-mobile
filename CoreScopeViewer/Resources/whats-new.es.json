@@ -2,6 +2,22 @@
   "version": 1,
   "language": "es",
   "items": {
+    "beacon-live-ticket": {
+      "title": "Feed en vivo de Beacon",
+      "detail": "Conéctate a servidores Beacon que requieren un ticket de WebSocket."
+    },
+    "beacon-recorded-routes": {
+      "title": "Rutas registradas de Beacon",
+      "detail": "Busca rutas entre nodos desde sus detalles o el perfil de enlace y abre un resultado en el mapa."
+    },
+    "beacon-region-outlines": {
+      "title": "Contornos de regiones de Beacon",
+      "detail": "Activa los contornos de regiones en los filtros del mapa para ver los límites que ofrece el servidor Beacon."
+    },
+    "beacon-packet-brokers": {
+      "title": "Brókeres de paquetes de Beacon",
+      "detail": "Consulta en los detalles del paquete qué brókeres lo recibieron."
+    },
     "nodevision": {
       "title": "NodeVision",
       "detail": "Usa la cámara para ver en qué dirección están los nodos cercanos de la malla, o abre NodeVision desde los detalles de un nodo para encontrarlo."

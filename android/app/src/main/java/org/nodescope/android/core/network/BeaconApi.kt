@@ -51,6 +51,10 @@ data class BeaconServerInfo(val serverVersion: String) {
     }
 
     /** `GET /nodes/{id}/activity`, hourly node totals from the rollup, arrived in Beacon 2.2.0. */
+    val supportsRouteSearch: Boolean get() = versionComponents?.let { compareVersions(it, listOf(2, 3, 0)) >= 0 } ?: false
+
+    val supportsRegionBorders: Boolean get() = versionComponents?.let { compareVersions(it, listOf(2, 3, 0)) >= 0 } ?: false
+
     val supportsNodeActivity: Boolean get() = versionComponents?.let { compareVersions(it, listOf(2, 2, 0)) >= 0 } ?: false
 
     fun requireSupported() {
@@ -160,13 +164,24 @@ class BeaconApiClient(
 
     fun currentTime(): Long = now()
 
+    internal suspend fun webSocketTicket(): String? {
+        val response = get(WebSocketTicket.serializer(), listOf("ws-ticket"))
+        return response.ticket.takeIf { it.isNotEmpty() && response.expiresAt > now() }
+    }
+
+    @Serializable
+    private data class WebSocketTicket(val ticket: String, val expiresAt: Long)
+
     suspend fun serverInfo(): BeaconServerInfo {
         val info = get(BeaconServerInfo.serializer(), listOf("info"))
         if (info.versionComponents == null) throw BeaconApiException.UnrecognizedVersion()
         return info
     }
 
-    suspend fun <T> get(serializer: KSerializer<T>, path: List<String>, query: List<Pair<String, String>> = emptyList()): T {
+    suspend fun <T> get(
+        serializer: KSerializer<T>, path: List<String>, query: List<Pair<String, String>> = emptyList(),
+        decodeNoContent: Boolean = false,
+    ): T {
         sourceSession.check()
         rateLimit.check(cacheIdentifier, now())
         sourceSession.check()
@@ -190,7 +205,7 @@ class BeaconApiClient(
                 throw BeaconApiException.Server(status, code)
             }
             return try {
-                protocolJson.decodeFromString(serializer, body)
+                protocolJson.decodeFromString(serializer, if (status == 204 && decodeNoContent) "null" else body)
             } catch (e: kotlinx.serialization.SerializationException) {
                 throw BeaconApiException.InvalidResponse()
             } catch (e: IllegalArgumentException) {
@@ -273,9 +288,12 @@ class BeaconServerCatalog(private val store: BeaconServerStore) {
     suspend fun probe(client: BeaconApiClient): BeaconServerInfo {
         val info = client.serverInfo()
         client.sourceSession.check()
-        val records = saved().toMutableMap()
-        records[client.cacheIdentifier] = info
-        store.save(protocolJson.encodeToString(serializer, records))
+        mutex.withLock {
+            client.sourceSession.check()
+            val records = saved().toMutableMap()
+            records[client.cacheIdentifier] = info
+            store.save(protocolJson.encodeToString(serializer, records))
+        }
         return info
     }
 

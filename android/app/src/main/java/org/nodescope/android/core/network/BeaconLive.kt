@@ -54,14 +54,14 @@ interface BeaconSocket {
     fun close()
 }
 
-class OkHttpBeaconSocket(http: OkHttpClient, url: String) : BeaconSocket {
+class OkHttpBeaconSocket(http: OkHttpClient, request: Request) : BeaconSocket {
     private val incoming = Channel<String>(Channel.UNLIMITED)
     @Volatile override var responseCode: Int? = null; private set
     @Volatile override var retryAfter: String? = null; private set
     @Volatile override var closeCode: Int? = null; private set
     private val socket: WebSocket = http.newBuilder().connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.MILLISECONDS).build()
-        .newWebSocket(Request.Builder().url(url).build(), object : WebSocketListener() {
+        .newWebSocket(request, object : WebSocketListener() {
             override fun onMessage(webSocket: WebSocket, text: String) { incoming.trySend(text) }
             override fun onMessage(webSocket: WebSocket, bytes: ByteString) { incoming.trySend(bytes.utf8()) }
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
@@ -100,9 +100,10 @@ class BeaconLiveTransport(
     private val client: BeaconApiClient,
     verifiedServerInfo: BeaconServerInfo,
     private val scope: CoroutineScope,
-    private val makeSocket: (String) -> BeaconSocket,
+    private val makeSocket: (Request) -> BeaconSocket,
     private val sleep: suspend (Long) -> Unit = { delay(it) },
     private val now: () -> Long = System::currentTimeMillis,
+    private val fetchTicket: suspend () -> String? = { client.webSocketTicket() },
 ) {
     sealed interface Event {
         data class Frame(val frame: BeaconLiveProtocol.Incoming) : Event
@@ -157,7 +158,25 @@ class BeaconLiveTransport(
             try {
                 client.checkCooldown()
                 if (ended) return
-                val socket = makeSocket(url)
+                val ticket = try {
+                    fetchTicket()
+                } catch (e: BeaconApiException.RateLimited) {
+                    wait = maxOf(wait, e.untilMillis - now())
+                    null
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+                currentCoroutineContext().ensureActive()
+                client.sourceSession.check()
+                if (ended) return
+                val request = Request.Builder().url(url).apply {
+                    if (ticket != null) {
+                        header("X-Beacon-Ticket", ticket)
+                    }
+                }.build()
+                val socket = makeSocket(request)
                 this.socket = socket
                 val generation = this.generation
                 startTimer(generation)
@@ -366,7 +385,7 @@ class BeaconLiveFeed(
     verifiedServerInfo: BeaconServerInfo,
     private val scope: CoroutineScope,
     transport: BeaconLiveTransport? = null,
-    makeSocket: (String) -> BeaconSocket = { error("A socket factory is required.") },
+    makeSocket: (Request) -> BeaconSocket = { error("A socket factory is required.") },
     fetchNodes: (suspend () -> List<BeaconNode>)? = null,
     fetchObservers: (suspend () -> List<BeaconObserver>)? = null,
     observerReader: BeaconObserverReader? = null,
