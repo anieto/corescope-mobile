@@ -467,6 +467,45 @@
           "scope": "New Hampshire"
         }
       ]
+    },
+    {
+      "id": "mesh-sorocaba",
+      "type": "corescope",
+      "name": "Mesh Sorocaba",
+      "host": "corescope.meshsorocaba.org",
+      "website": "https://www.meshsorocaba.org/",
+      "country": "BR",
+      "subtitle": "Sorocaba Metropolitan Area",
+      "subtitles": {
+        "pt-BR": "Região Metropolitana de Sorocaba"
+      },
+      "isDefault": false,
+      "serviceAreas": [
+        {
+          "country": "BR",
+          "subdivision": "BR-SP",
+          "subdivisionName": "São Paulo",
+          "metros": [
+            {
+              "id": "sorocaba",
+              "name": "Sorocaba",
+              "center": [
+                -23.5,
+                -47.46
+              ]
+            }
+          ]
+        }
+      ],
+      "location": [
+        -23.5,
+        -47.46
+      ],
+      "mapCenter": [
+        -23.5,
+        -47.46
+      ],
+      "icon": "icons/mesh-sorocaba.png"
     }
   ]
 }
