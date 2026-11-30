@@ -348,7 +348,7 @@
       "name": "CT Mesh",
       "host": "analyzer.ctmesh.org",
       "country": "US",
-      "subtitle": "Connecticut statewide",
+      "subtitle": "Off-grid communications for Connecticut",
       "isDefault": false,
       "serviceAreas": [
         {
@@ -358,7 +358,11 @@
           "metros": []
         }
       ],
-      "icon": "icons/ct-mesh.png"
+      "icon": "icons/ct-mesh.png",
+      "location": [
+        41.76,
+        -72.67
+      ]
     }
   ]
 }
