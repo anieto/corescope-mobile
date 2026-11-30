@@ -29,6 +29,14 @@ struct BeaconServerInfo: Codable, Equatable, Sendable {
         versionComponents.map { !$0.lexicographicallyPrecedes([2, 2, 0]) } ?? false
     }
 
+    var supportsRouteSearch: Bool {
+        versionComponents.map { !$0.lexicographicallyPrecedes([2, 3, 0]) } ?? false
+    }
+
+    var supportsRegionBorders: Bool {
+        versionComponents.map { !$0.lexicographicallyPrecedes([2, 3, 0]) } ?? false
+    }
+
     func requireSupported() throws {
         guard let version = versionComponents else { throw BeaconAPIError.unrecognizedVersion }
         guard !version.lexicographicallyPrecedes([2, 0, 3]) else {
@@ -157,7 +165,7 @@ struct BeaconAPIClient: Sendable {
     }
 
     func get<Value: Decodable & Sendable>(
-        _ path: [String], query: [URLQueryItem] = []
+        _ path: [String], query: [URLQueryItem] = [], decodeNoContent: Bool = false
     ) async throws -> Value {
         try sourceSession.check()
         try await rateLimit.check(origin: cacheIdentifier, now: now())
@@ -202,7 +210,7 @@ struct BeaconAPIClient: Sendable {
             }
             let decoder = JSONDecoder()
             decoder.dateDecodingStrategy = .millisecondsSince1970
-            return try decoder.decode(Value.self, from: data)
+            return try decoder.decode(Value.self, from: http.statusCode == 204 && decodeNoContent ? Data("null".utf8) : data)
         } catch {
             try sourceSession.check()
             throw error

@@ -6,6 +6,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.json.*
 import org.nodescope.android.core.model.*
 
@@ -99,6 +100,7 @@ data class BeaconNode(
     val firstSeen: Long? = null,
     val lastSeen: Long? = null,
     val supportsMultibytePaths: Boolean? = null,
+    val hashSize: Int? = null,
     val supportsMultibyteTraces: Boolean? = null,
 ) {
     /** Summaries have no top-level last-seen: the newest region hearing stands in for it. */
@@ -503,6 +505,7 @@ class BeaconPacketReader(val client: BeaconApiClient, verifiedServerInfo: Beacon
         val observationCount: Int,
         val observations: List<Observation>,
         val parsedPayload: JsonElement? = null,
+        val brokers: List<String>? = null,
     ) {
         @Serializable data class Header(val routeType: Int, val payloadType: Int, val payloadVersion: Int? = null)
 
@@ -566,6 +569,7 @@ class BeaconPacketReader(val client: BeaconApiClient, verifiedServerInfo: Beacon
                 )
             },
             decryptedMessage = response.message,
+            brokers = response.brokers.orEmpty(),
         )
     }
 
@@ -608,6 +612,49 @@ class BeaconRegionReader(
         val names: Map<String, String> get() = iatas.associate { it.iata.uppercase() to (it.displayName ?: it.iata) }
         val coordinates: Map<String, RegionCoordinate> get() =
             iatas.mapNotNull { entry -> entry.coordinate?.let { entry.iata.uppercase() to it } }.toMap()
+    }
+
+    @Serializable
+    private data class Border(val geometry: Geometry, val bbox: List<Double>? = null) {
+        @Serializable
+        data class Geometry(val type: String, val coordinates: JsonArray)
+    }
+
+    private val borderMutex = Mutex()
+    private val borders = mutableMapOf<String, List<List<List<Coordinate>>>?>()
+
+    /** Null means unsupported or unknown IATA. An empty list is a supported IATA without a border. */
+    suspend fun border(code: String): List<List<List<Coordinate>>>? {
+        val iata = code.uppercase()
+        return borderMutex.withLock {
+            if (borders.containsKey(iata)) return@withLock borders[iata]
+            val polygons = try {
+                val feature = client.get(Border.serializer().nullable, listOf("iatas", iata, "border"), decodeNoContent = true)
+                feature?.geometry?.let { geometry ->
+                    val shapes = when (geometry.type) {
+                        "Polygon" -> listOf(geometry.coordinates)
+                        "MultiPolygon" -> geometry.coordinates
+                        else -> throw BeaconApiException.InvalidResponse()
+                    }
+                    shapes.map { polygon ->
+                        polygon.jsonArray.map { ring ->
+                            ring.jsonArray.map { vertex ->
+                                val coordinates = vertex.jsonArray
+                                Coordinate.valid(coordinates.getOrNull(1)?.jsonPrimitive?.doubleOrNull,
+                                    coordinates.getOrNull(0)?.jsonPrimitive?.doubleOrNull)
+                                    ?: throw BeaconApiException.InvalidResponse()
+                            }
+                        }.takeIf { it.isNotEmpty() && it.all { ring -> ring.size >= 4 } }
+                            ?: throw BeaconApiException.InvalidResponse()
+                    }
+                }.orEmpty()
+            } catch (e: BeaconApiException.Server) {
+                if (e.status != 404) throw e
+                null
+            }
+            borders[iata] = polygons
+            polygons
+        }
     }
 
     private val mutex = Mutex()

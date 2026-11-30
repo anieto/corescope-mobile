@@ -614,6 +614,9 @@ private struct BeaconPacketSummary: View {
                 PacketDetailField(title: "Type", value: PayloadType.name(for: row.payloadType),
                                   learn: PayloadType.name(for: row.payloadType) == "ADVERT" ? .advert : nil)
                 PacketDetailField(title: "Hash", value: row.hash, monospaced: true)
+                if let brokers = viewModel.detail?.brokers, !brokers.isEmpty {
+                    PacketDetailField(title: "Received via", value: brokers.joined(separator: ", "), monospaced: true)
+                }
                 PacketDetailField(title: "Observations", value: max(viewModel.detail?.observationCount ?? 0, row.observationCount).formatted(),
                                   learn: .observation)
             }

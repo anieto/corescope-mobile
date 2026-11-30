@@ -5,6 +5,30 @@
       "version": "1.0.0",
       "items": [
         {
+          "id": "beacon-live-ticket",
+          "title": "Beacon live feed",
+          "detail": "Connect to Beacon servers that require a WebSocket ticket.",
+          "icon": "sparkles"
+        },
+        {
+          "id": "beacon-recorded-routes",
+          "title": "Recorded Beacon routes",
+          "detail": "Search routes between nodes from node details or Link Profile and open a result on the map.",
+          "icon": "coverage"
+        },
+        {
+          "id": "beacon-region-outlines",
+          "title": "Beacon region outlines",
+          "detail": "Turn on Region outlines in Map Filters to see the boundaries supplied by your Beacon server.",
+          "icon": "coverage"
+        },
+        {
+          "id": "beacon-packet-brokers",
+          "title": "Beacon packet brokers",
+          "detail": "See which brokers received a packet in the packet details.",
+          "icon": "sparkles"
+        },
+        {
           "id": "nodevision",
           "title": "NodeVision",
           "detail": "Use your camera to see which way nearby mesh nodes are, or open NodeVision from a node’s details to find that node.",

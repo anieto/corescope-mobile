@@ -1604,6 +1604,7 @@ extension NodePlannerClearanceStatus {
 
 /// Everything under the header: the two points, the radio and the full result.
 private struct LinkProfileDetails: View {
+    @Environment(AnalyzerSettings.self) private var settings
     @Bindable var model: LinkProfileModel
     @Binding var activeEndpoint: LinkProfileEndpoint?
 
@@ -1614,6 +1615,11 @@ private struct LinkProfileDetails: View {
             SavedStudyActions(kind: .linkProfile, suggestedPlanID: model.suggestedPlanID, snapshot: model.savedSnapshot) {
                 model.savedStudy = $0
                 model.markClean()
+            }
+            if settings.beaconBackend?.serverInfo.supportsRouteSearch == true,
+               let a = model.reportedSelectionA, let b = model.reportedSelectionB,
+               a.sourceID == settings.sourceSession.id, b.sourceID == settings.sourceSession.id, a.publicKey != b.publicKey {
+                BeaconRecordedRoutesSection(source: a.publicKey, target: b.publicKey)
             }
             LinkProfileRadioSettings(model: model)
             if let result = model.result {

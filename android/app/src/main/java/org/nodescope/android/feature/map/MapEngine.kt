@@ -108,6 +108,7 @@ internal interface MapOverlays {
     fun setRouteFrame(frame: RouteFrame)
     fun setUserLocation(point: Coordinate?)
     /** The debug map lab's sample route and its moving packet. */
+    fun setRegionBorders(polygons: List<List<List<Coordinate>>>) {}
     fun setSampleRoute(route: List<Coordinate>)
     fun setSamplePacket(point: Coordinate?)
     /** Labelled place pins (Link Profile endpoints), drawn above everything and never tappable as nodes. */

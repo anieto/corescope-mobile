@@ -1183,6 +1183,59 @@ struct BeaconAPITests {
         }
     }
 
+    @Test(arguments: [false, true])
+    func packetDetailReadsOptionalBrokerNames(includesBrokers: Bool) async throws {
+        var body = try Self.fixtureBody("packet-detail")
+        let hash = try #require(body["packetHash"] as? String)
+        if includesBrokers { body["brokers"] = ["Texas", "Colorado"] }
+        let json = try JSONSerialization.data(withJSONObject: body)
+        let session = Self.session(targets: ["/api/v1/packets/\(hash)"], body: String(decoding: json, as: UTF8.self))
+        defer { session.invalidateAndCancel() }
+        let reader = try BeaconPacketReader(client: Self.client(session), verifiedServerInfo: .init(serverVersion: "2.3.4"))
+        let detail = try await reader.packetDetail(hash: hash)
+        #expect(detail.brokers == (includesBrokers ? ["Texas", "Colorado"] : []))
+    }
+
+    @Test func borderDecodesPolygonAndMultiPolygon() throws {
+        let ring = "[[-97,29],[-96,29],[-96,30],[-97,29]]"
+        let polygon = "[\(ring)]"
+        for (type, coordinates, count) in [("Polygon", polygon, 1), ("MultiPolygon", "[\(polygon),\(polygon)]", 2)] {
+            let json = """
+                {"type":"Feature","bbox":[-97,29,-96,30],"geometry":{"type":"\(type)","coordinates":\(coordinates)}}
+                """
+            let feature = try JSONDecoder().decode(BeaconRegionReader.Border.self, from: Data(json.utf8))
+            #expect(feature.geometry.polygons.count == count)
+            #expect(feature.geometry.polygons[0][0][0] == [-97, 29])
+        }
+    }
+
+    @Test func borderNoContentDecodesAsAbsent() async throws {
+        let session = Self.session(targets: ["/api/v1/iatas/SAT/border"], status: 204)
+        defer { session.invalidateAndCancel() }
+        let client = try Self.client(session)
+        let feature: BeaconRegionReader.Border? = try await client.get(["iatas", "SAT", "border"], decodeNoContent: true)
+        #expect(feature == nil)
+    }
+
+    @Test func routesDecodeTrimmedAndCrossRegionHops() throws {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .millisecondsSince1970
+        let hops = #"[{"hashBytes":"aa","node":{"name":"First","lat":29,"lng":-97}},{"hashBytes":"bb"}]"#
+        let within = """
+            {"hopCount":2,"lastSeen":1791664682240,"hops":\(hops)}
+            """
+        let cross = """
+            {"totalHops":4,"sourceSegment":\(hops),"targetSegment":\(hops),"crossHop":{"lastSeen":1791664682240}}
+            """
+        let route = try decoder.decode(BeaconRecordedRoute.WithinRegion.self, from: Data(within.utf8)).route
+        let crossing = try decoder.decode(BeaconRecordedRoute.CrossRegion.self, from: Data(cross.utf8)).route
+        #expect(route.hopCount == 2)
+        #expect(route.hops.map(\.label) == ["First", "BB"])
+        #expect(crossing.hopCount == 4)
+        #expect(crossing.hops.map(\.label) == ["First", "BB", "First", "BB"])
+        #expect(route.lastSeen == crossing.lastSeen)
+    }
+
     @Test func packetDetailUsesRecordedObservationsNotInventedPacketIDs() async throws {
         let body = try Self.fixtureBody("packet-detail")
         let hash = try #require(body["packetHash"] as? String)
@@ -2017,6 +2070,25 @@ struct BeaconAPITests {
         #expect(throws: APIError.self) { _ = try BeaconLiveProtocol.decode(Data(#"{"v":1,"type":"subscribed"}"#.utf8)) }
     }
 
+    @Test(arguments: [200, 404, 500])
+    @MainActor func liveTransportRequestsTicketBeforeUpgrade(status: Int) async throws {
+        let session = Self.session(targets: ["/api/v1/ws-ticket"], status: status,
+                                   body: #"{"ticket":"fresh","expiresAt":4102444800000}"#)
+        defer { session.invalidateAndCancel() }
+        var request: URLRequest?
+        let transport = try BeaconLiveTransport(
+            client: Self.client(session), verifiedServerInfo: .init(serverVersion: "2.3.4"),
+            makeSocket: {
+                request = $0
+                return BeaconTestSocket()
+            }
+        )
+        defer { transport.disconnect() }
+        transport.connect()
+        try await Self.waitUntil { request != nil }
+        #expect(request?.value(forHTTPHeaderField: "X-Beacon-Ticket") == (status == 200 ? "fresh" : nil))
+    }
+
     @Test @MainActor func liveTransportSendsDemandAndStopsOnSourceSwitch() async throws {
         let session = Self.session(targets: [])
         defer { session.invalidateAndCancel() }
@@ -2024,7 +2096,7 @@ struct BeaconAPITests {
         let socket = BeaconTestSocket()
         var connectedURL: URL?
         let transport = try BeaconLiveTransport(client: client, verifiedServerInfo: .init(serverVersion: "2.0.3"), makeSocket: {
-            connectedURL = $0
+            connectedURL = $0.url
             return socket
         })
         defer { transport.disconnect() }
@@ -2040,15 +2112,17 @@ struct BeaconAPITests {
     }
 
     @Test @MainActor func liveTransportPingsAndReconnectsAfterMissingHello() async throws {
-        let session = Self.session(targets: [])
+        let session = Self.session(targets: ["/api/v1/ws-ticket"], body: "rotate-test-ticket")
         defer { session.invalidateAndCancel() }
         let clock = BeaconTestClock()
         let first = BeaconTestSocket()
         let second = BeaconTestSocket()
         var connections = 0
+        var tickets: [String] = []
         let transport = try BeaconLiveTransport(
             client: Self.client(session), verifiedServerInfo: .init(serverVersion: "2.0.3"),
-            makeSocket: { _ in
+            makeSocket: { request in
+                if let ticket = request.value(forHTTPHeaderField: "X-Beacon-Ticket") { tickets.append(ticket) }
                 connections += 1
                 if connections == 1 { return first }
                 second.push(#"{"v":1,"type":"hello"}"#)
@@ -2065,6 +2139,7 @@ struct BeaconAPITests {
         try await Self.waitUntil { second.sent.contains { $0["type"] as? String == "ping" } }
         #expect(first.closed)
         #expect(connections == 2)
+        #expect(tickets.count == 2 && Set(tickets).count == 2)
         #expect(second.sent.contains { $0["type"] as? String == "subscribe" })
     }
 
@@ -2554,7 +2629,12 @@ private final class BeaconFixtureProtocol: URLProtocol, @unchecked Sendable {
                 }
                 data = try JSONSerialization.data(withJSONObject: body)
             } else {
-                data = Data((request.value(forHTTPHeaderField: "X-Test-Body") ?? "{}").utf8)
+                let body = request.value(forHTTPHeaderField: "X-Test-Body") ?? "{}"
+                if body == "rotate-test-ticket" {
+                    data = Data(#"{"ticket":"\#(UUID())","expiresAt":4102444800000}"#.utf8)
+                } else {
+                    data = Data(body.utf8)
+                }
             }
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: data)

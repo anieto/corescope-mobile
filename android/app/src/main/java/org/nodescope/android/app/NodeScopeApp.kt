@@ -201,6 +201,7 @@ fun NodeScopeApp(model: AppViewModel, preferences: AppPreferences) {
         }
         key(preferences.host, sourceStatus.session.id) { CompositionLocalProvider(
             org.nodescope.android.core.design.LocalBeaconSource provides (sourceStatus.beacon != null),
+            org.nodescope.android.core.design.LocalBeaconBackend provides sourceStatus.beacon,
             org.nodescope.android.core.design.LocalLiveFeedActions provides liveActions) {
             val rawState by model.state.collectAsStateWithLifecycle()
             // Preferences and session emit separately: never expose a previous selection's data.

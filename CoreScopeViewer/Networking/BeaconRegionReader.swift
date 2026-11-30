@@ -1,6 +1,53 @@
 import Foundation
 
 actor BeaconRegionReader {
+    enum BorderResult: Sendable {
+        case available(Border?)
+        case unavailable
+    }
+
+    private var borders: [String: BorderResult] = [:]
+
+    func border(iata: String) async throws -> BorderResult {
+        try client.sourceSession.check()
+        let code = iata.uppercased()
+        if let cached = borders[code] { return cached }
+        let result: BorderResult
+        do {
+            let response: Border? = try await client.get(["iatas", code, "border"], decodeNoContent: true)
+            result = .available(response)
+        } catch BeaconAPIError.server(status: 404, code: _) {
+            result = .unavailable
+        }
+        try Task.checkCancellation()
+        try client.sourceSession.check()
+        borders[code] = result
+        return result
+    }
+
+    struct Border: Decodable, Sendable {
+        struct Geometry: Decodable, Sendable {
+            let polygons: [[[[Double]]]]
+
+            private enum CodingKeys: String, CodingKey { case type, coordinates }
+
+            init(from decoder: any Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                switch try container.decode(String.self, forKey: .type) {
+                case "Polygon":
+                    polygons = [try container.decode([[[Double]]].self, forKey: .coordinates)]
+                case "MultiPolygon":
+                    polygons = try container.decode([[[[Double]]]].self, forKey: .coordinates)
+                default:
+                    throw APIError.invalidResponse
+                }
+            }
+        }
+
+        let geometry: Geometry
+        let bbox: [Double]?
+    }
+
     struct IATA: Codable, Sendable {
         let iata: String
         let displayName: String?

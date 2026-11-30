@@ -29,6 +29,10 @@ struct NodeDetailScreen: View {
     @State private var repeaterMetadata: RepeaterMetadata?
     @State private var metadataSourceID: UUID?
     @State private var showsFieldTools = false
+    @State private var showsRouteDestinationPicker = false
+    @State private var showsRecordedRoutes = false
+    @State private var routeDestination: MeshNode?
+    @State private var routesUnavailable = false
     @State private var showsNodeVision = false
     @State private var showsWatchSettings = false
     @State private var watchTask: Task<Void, Never>?
@@ -132,6 +136,47 @@ struct NodeDetailScreen: View {
                 }
 
                 nodeVisionActions
+
+                if settings.beaconBackend?.serverInfo.supportsRouteSearch == true && !routesUnavailable {
+                    Button {
+                        routeDestination = nil
+                        showsRouteDestinationPicker = true
+                    } label: {
+                        Label("Routes to…", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                    }
+                    .buttonStyle(StandaloneActionButtonStyle())
+                    .sheet(isPresented: $showsRouteDestinationPicker, onDismiss: {
+                        // Present results after the picker leaves the presentation stack.
+                        if routeDestination != nil { showsRecordedRoutes = true }
+                    }) {
+                        MapNodeSearchSheet(
+                            nodes: nodeCatalogViewModel.nodes.filter { $0.publicKey != displayedNode.publicKey },
+                            statuses: [:], savedNodes: [],
+                            selectNode: { routeDestination = $0 }
+                        )
+                        .task {
+                            nodeCatalogViewModel.configure(settings: settings)
+                            await nodeCatalogViewModel.loadNodes(region: nil)
+                        }
+                    }
+                    .sheet(isPresented: $showsRecordedRoutes) {
+                        NavigationStack {
+                            ScrollView {
+                                if let routeDestination {
+                                    BeaconRecordedRoutesSection(source: displayedNode.publicKey,
+                                        target: routeDestination.publicKey, usesRegionSelection: false, onUnsupported: {
+                                            showsRecordedRoutes = false
+                                            routesUnavailable = true
+                                        })
+                                        .padding()
+                                }
+                            }
+                            .meshPageBackground()
+                            .navigationTitle("Recorded routes")
+                            .toolbar { Button("Done") { showsRecordedRoutes = false } }
+                        }
+                    }
+                }
 
                 if settings.beaconBackend != nil {
                     BeaconFeatureNotice(capability: .nodeHealth)

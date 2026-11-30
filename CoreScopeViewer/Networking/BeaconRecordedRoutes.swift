@@ -1,0 +1,83 @@
+import Foundation
+
+struct BeaconRecordedRoute: Sendable {
+    struct Hop: Decodable, Sendable {
+        struct Node: Decodable, Sendable {
+            let name: String?
+            let lat: Double?
+            let lng: Double?
+        }
+
+        let hashBytes: String
+        let node: Node?
+        var label: String { node?.name.flatMap { $0.isEmpty ? nil : $0 } ?? hashBytes.uppercased() }
+    }
+
+    struct WithinRegion: Decodable, Sendable {
+        let hopCount: Int
+        let hops: [Hop]
+        let lastSeen: Date
+
+        var route: BeaconRecordedRoute {
+            BeaconRecordedRoute(hopCount: hopCount, hops: hops, lastSeen: lastSeen)
+        }
+    }
+
+    struct CrossRegion: Decodable, Sendable {
+        struct Boundary: Decodable, Sendable { let lastSeen: Date }
+        let sourceSegment: [Hop]
+        let targetSegment: [Hop]
+        let crossHop: Boundary
+        let totalHops: Int
+
+        var route: BeaconRecordedRoute {
+            BeaconRecordedRoute(hopCount: totalHops, hops: sourceSegment + targetSegment, lastSeen: crossHop.lastSeen)
+        }
+    }
+
+    let hopCount: Int
+    let hops: [Hop]
+    let lastSeen: Date
+}
+
+extension BeaconBackend {
+    func recordedRoutes(from source: String, to target: String, region: String?) async throws -> [BeaconRecordedRoute]? {
+        async let fromNode = nodeReader.nodeSummary(publicKey: source)
+        async let toNode = nodeReader.nodeSummary(publicKey: target)
+        let (a, b) = try await (fromNode, toNode)
+        func prefix(_ key: String, node: BeaconNodeReader.Node?) -> String {
+            let width = node?.hashSize.flatMap { (1...4).contains($0) ? $0 : nil } ?? 1
+            return String(key.lowercased().prefix(width * 2))
+        }
+        let from = prefix(source, node: a)
+        let to = prefix(target, node: b)
+        let areaA = a?.iatas?.max { ($0.lastHeard ?? .distantPast) < ($1.lastHeard ?? .distantPast) }?.iata
+        let areaB = b?.iatas?.max { ($0.lastHeard ?? .distantPast) < ($1.lastHeard ?? .distantPast) }?.iata
+        let selected = region?.split(separator: ",").map(String.init) ?? []
+        func filter(_ codes: [String]) -> [URLQueryItem] {
+            let codes = Set(codes.map { $0.uppercased() }).sorted()
+            return (1...100).contains(codes.count) ? [.init(name: "iatas", value: codes.joined(separator: ","))] : []
+        }
+        let within: [BeaconRecordedRoute.WithinRegion]
+        do {
+            within = try await client.get(["routes", "search"], query: [
+                .init(name: "from", value: from), .init(name: "to", value: to)
+            ] + filter(selected))
+        } catch BeaconAPIError.server(status: 404, code: _) {
+            return nil
+        }
+        var routes = within.map(\.route)
+        if let areaA, let areaB, areaA != areaB {
+            do {
+                let cross: [BeaconRecordedRoute.CrossRegion] = try await client.get(["routes", "cross"], query: [
+                    .init(name: "fromHash", value: from), .init(name: "toHash", value: to)
+                ] + filter(selected + [areaA, areaB]))
+                routes += cross.map(\.route)
+            } catch BeaconAPIError.server(status: 404, code: _) {
+                // A server can support within-region searches only.
+            }
+        }
+        return routes.sorted { ($0.hopCount, -$0.lastSeen.timeIntervalSince1970) <
+            ($1.hopCount, -$1.lastSeen.timeIntervalSince1970) }
+    }
+}

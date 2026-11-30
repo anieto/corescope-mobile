@@ -270,6 +270,7 @@ internal class GoogleOverlays(private val context: Context, private val map: Goo
     private var items: List<NodeItem> = emptyList()
     private var userMarker: Marker? = null
     private var sampleRoute: Polyline? = null
+    private var regionBorders: List<Polygon> = emptyList()
     private var linkPath: List<Polyline> = emptyList()
     private var samplePacket: Marker? = null
     private var pins: List<Marker> = emptyList()
@@ -343,6 +344,17 @@ internal class GoogleOverlays(private val context: Context, private val map: Goo
     override fun setUserLocation(point: Coordinate?) {
         userMarker?.let { decorations.remove(it) }
         userMarker = point?.let { decorations.addMarker(markerOptions(it, userIcon()).zIndex(3f)) }
+    }
+
+    override fun setRegionBorders(polygons: List<List<List<Coordinate>>>) {
+        regionBorders.forEach { it.remove() }
+        regionBorders = polygons.map { rings ->
+            val options = PolygonOptions().addAll(rings.first().map { LatLng(it.latitude, it.longitude) })
+                .strokeColor(0x73299EFF).fillColor(0x0F299EFF).strokeWidth(screenDensity)
+                .clickable(false)
+            rings.drop(1).forEach { ring -> options.addHole(ring.map { LatLng(it.latitude, it.longitude) }) }
+            map.addPolygon(options)
+        }
     }
 
     override fun setSampleRoute(route: List<Coordinate>) {

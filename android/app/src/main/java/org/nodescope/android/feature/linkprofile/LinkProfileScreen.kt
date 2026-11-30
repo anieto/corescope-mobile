@@ -145,6 +145,12 @@ fun LinkProfileScreen(model: LinkProfileViewModel, distanceUnit: DistanceUnit = 
     }
     val details: @Composable () -> Unit = {
         LinkDetails(model, state, distanceUnit, analyzerHost, onMove = ::choose, onOpenSaved = onOpenSaved, onCoverage = { endpoint -> model.coverageSeed(endpoint)?.let(onCoverage) })
+        val a = state.selections["A"]
+        val b = state.selections["B"]
+        if (analyzerHost != null && a?.analyzerHost == analyzerHost && b?.analyzerHost == analyzerHost &&
+            a.publicKey != b.publicKey) {
+            org.nodescope.android.feature.map.RecordedRoutesSection(a.publicKey, b.publicKey, selectedRegion)
+        }
     }
     val fold = rememberFoldSplit()
     val tabletop = rememberTabletopSplit()

@@ -2112,4 +2112,12 @@
         <item quantity="one">%1$s fuente</item>
         <item quantity="other">%1$s fuentes</item>
     </plurals>
+    <string name="packets_received_via">Recibido a través de</string>
+    <string name="map_region_outlines">Contornos de regiones</string>
+    <string name="beacon_routes_to">Rutas hacia…</string>
+    <string name="beacon_recorded_routes">Rutas registradas</string>
+    <string name="beacon_routes_empty">Beacon no ha registrado ninguna ruta entre estos nodos.</string>
+    <string name="beacon_routes_busy">Beacon está ocupado. Inténtalo de nuevo más tarde.</string>
+    <string name="beacon_routes_error">No se pudieron cargar las rutas registradas.</string>
+    <string name="beacon_route_hops">Saltos: %1$d</string>
 </resources>

@@ -170,9 +170,9 @@ struct BeaconBackend: AnalyzerBackend {
     let client: BeaconAPIClient
     let serverInfo: BeaconServerInfo
     let observerReader: BeaconObserverReader
-    private let nodeReader: BeaconNodeReader
+    let nodeReader: BeaconNodeReader
     private let packetReader: BeaconPacketReader
-    private let regionReader: BeaconRegionReader
+    let regionReader: BeaconRegionReader
     private let observerAnalyticsReader: BeaconObserverAnalyticsReader
     private let channelReader: BeaconChannelReader
     private let now: @Sendable () -> Date

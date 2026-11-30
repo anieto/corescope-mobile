@@ -736,6 +736,53 @@ class BeaconApiTest {
         assertFalse("The cursor is opaque", checkNotNull(result.nextCursor).value.contains("1791664682240"))
     }
 
+    @Test fun optionalBrokerListDefaultsToEmpty() = runBlocking {
+        val fixture = body("packet-detail.json").jsonObject
+        val hash = fixture.getValue("packetHash").jsonPrimitive.content
+        val withBrokers = JsonObject(fixture + ("brokers" to buildJsonArray { add("Texas"); add("Colorado") }))
+        for ((payload, expected) in listOf(fixture to emptyList(), withBrokers to listOf("Texas", "Colorado"))) {
+            val fake = FakeBeacon(mutableMapOf("packets/$hash" to Triple(200, payload.toString(), null)))
+            assertEquals(expected, BeaconPacketReader(api(fake), info).packetDetail(hash).brokers)
+        }
+    }
+
+    @Test fun bordersDecodeBothGeoJsonShapesAndCacheAbsentIatas() = runBlocking {
+        val ring = "[[-97,29],[-96,29],[-96,30],[-97,29]]"
+        val fake = FakeBeacon(mutableMapOf(
+            "iatas/SAT/border" to Triple(200, """{"geometry":{"type":"Polygon","coordinates":[$ring]}}""", null),
+            "iatas/AUS/border" to Triple(200, """{"geometry":{"type":"MultiPolygon","coordinates":[[$ring],[$ring]]}}""", null),
+            "iatas/ACT/border" to Triple(204, "", null),
+        ))
+        val reader = BeaconRegionReader(api(fake), info)
+        assertEquals(-97.0, reader.border("SAT")!!.single().single().first().longitude, 0.0)
+        assertEquals(2, reader.border("AUS")!!.size)
+        repeat(2) {
+            assertEquals(emptyList<Any>(), reader.border("ACT"))
+            assertNull(reader.border("ZZZ"))
+        }
+        assertEquals(listOf("iatas/SAT/border", "iatas/AUS/border", "iatas/ACT/border", "iatas/ZZZ/border"), fake.requests)
+    }
+
+    @Test fun recordedRoutesUseHashWidthsAndCrossBetweenIatas() = runBlocking {
+        val from = "a".repeat(64)
+        val to = "b".repeat(64)
+        val a = """{"items":[{"id":"$nodeId","publicKey":"$from","nodeType":2,"hashSize":2,"iatas":[{"iata":"AUS","lastHeard":10}]}],"hasMore":false}"""
+        val b = """{"items":[{"id":"$nodeId","publicKey":"$to","nodeType":2,"iatas":[{"iata":"SAT","lastHeard":10}]}],"hasMore":false}"""
+        val hops = """[{"hashBytes":"aaaa","node":{"name":"Start"}},{"hashBytes":"bb"}]"""
+        val fake = FakeBeacon(mutableMapOf(
+            "nodes?pubkey=$from" to Triple(200, a, null),
+            "nodes?pubkey=$to" to Triple(200, b, null),
+            "routes/search?from=aaaa&to=bb&iatas=AUS" to Triple(200, """[{"hopCount":2,"lastSeen":10,"hops":$hops}]""", null),
+            "routes/cross?fromHash=aaaa&toHash=bb&iatas=AUS%2CSAT" to Triple(200,
+                """[{"sourceSegment":$hops,"targetSegment":$hops,"totalHops":4,"crossHop":{"lastSeen":20}}]""", null),
+        ))
+        val backend = BeaconBackend(api(fake), BeaconServerInfo("2.3.4"))
+        val routes = checkNotNull(backend.recordedRoutes(from, to, "AUS"))
+        assertEquals(listOf(2, 4), routes.map { it.hopCount })
+        assertEquals(listOf("Start", "BB"), routes.first().hops.map { it.label })
+        assertNull(backend.recordedRoutes(from, to, null))
+    }
+
     @Test fun packetDetailKeepsRecordedObservationsAndOnlyConfirmedHops() = runBlocking {
         val fixture = body("packet-detail.json")
         val hash = fixture.jsonObject.getValue("packetHash").jsonPrimitive.content

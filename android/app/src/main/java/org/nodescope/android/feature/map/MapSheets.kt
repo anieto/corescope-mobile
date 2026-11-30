@@ -56,7 +56,7 @@ fun roleColor(role: String): Color = roleColors[role.lowercase()] ?: Color(0xFF2
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun MapFiltersSheet(filters: MapFilters, observers: List<MeshObserver>, onChange: (MapFilters) -> Unit, onDismiss: () -> Unit, hasReportedStatuses: Boolean = false) {
+internal fun MapFiltersSheet(filters: MapFilters, observers: List<MeshObserver>, onChange: (MapFilters) -> Unit, onDismiss: () -> Unit, hasReportedStatuses: Boolean = false, showsRegionOutlines: Boolean = false) {
     var page by remember { mutableStateOf(FilterPage.FILTERS) }
     MeshModalBottomSheet(onDismissRequest = onDismiss) {
         when (page) {
@@ -102,6 +102,16 @@ internal fun MapFiltersSheet(filters: MapFilters, observers: List<MeshObserver>,
                     trailingContent = { Icon(Icons.Outlined.ChevronRight, null) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent))
                 FilterFootnote(stringResource(R.string.live_map_shows_only_packets_received_by_the_chosen_observer))
+
+                if (showsRegionOutlines) {
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.map_region_outlines)) },
+                        trailingContent = {
+                            Switch(filters.regionOutlines, onCheckedChange = { onChange(filters.copy(regionOutlines = it)) })
+                        },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    )
+                }
 
                 if (filters.isFiltering) {
                     Spacer(Modifier.height(12.dp))

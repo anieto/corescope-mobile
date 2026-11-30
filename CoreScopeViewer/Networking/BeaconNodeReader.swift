@@ -132,6 +132,7 @@ struct BeaconNodeReader: Sendable {
         let iatas: [Region]?
         let firstSeen: Date?
         let lastSeen: Date?
+        let hashSize: Int?
         let supportsMultibytePaths: Bool?
         let supportsMultibyteTraces: Bool?
 
@@ -145,7 +146,7 @@ struct BeaconNodeReader: Sendable {
                 publicKey: publicKey.lowercased(), name: name, role: role,
                 lat: validPosition ? lat : nil, lon: validPosition ? lng : nil,
                 lastSeen: lastSeen, firstSeen: firstSeen, advertCount: nil,
-                hashSize: nil, hashSizeInconsistent: nil, lastHeard: lastHeard, defaultScope: nil
+                hashSize: hashSize, hashSizeInconsistent: nil, lastHeard: lastHeard, defaultScope: nil
             )
         }
 

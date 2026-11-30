@@ -63,7 +63,7 @@ struct BeaconPacketReader: Sendable {
                     resolvedPath: observation.resolvedPath?.map(\.confirmedKey)
                 )
             },
-            decryptedMessage: response.parsedPayload?.message
+            decryptedMessage: response.parsedPayload?.message, brokers: response.brokers ?? []
         )
     }
 
@@ -159,6 +159,7 @@ struct BeaconPacketReader: Sendable {
         let observationCount: Int
         let observations: [Observation]
         let parsedPayload: ParsedPayload?
+        let brokers: [String]?
 
         var packet: Packet {
             // rawPayload is not a complete packet; never expose it as CoreScope raw_hex.

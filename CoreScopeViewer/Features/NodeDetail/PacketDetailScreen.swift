@@ -93,6 +93,12 @@ struct PacketDetailScreen: View {
                             }
                         }
                     )
+                    if !detail.brokers.isEmpty {
+                        PacketDetailCard(title: "Received via", symbol: "antenna.radiowaves.left.and.right") {
+                            Text(detail.brokers.joined(separator: ", "))
+                                .font(.monaspace(.subheadline))
+                        }
+                    }
                     PacketTechnicalCard(packet: detail.packet)
                 }
             }

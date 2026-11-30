@@ -150,7 +150,7 @@ class AnalyzerSourceRouter(
 
     val currentBeacon: BeaconBackend? get() = mutableState.value.beacon
 
-    fun makeSocket(url: String): BeaconSocket = OkHttpBeaconSocket(http, url)
+    fun makeSocket(request: okhttp3.Request): BeaconSocket = OkHttpBeaconSocket(http, request)
 
     /** Readiness for [LiveFeed]: a new key whenever the backend or source session changes. */
     val liveReadiness: kotlinx.coroutines.flow.Flow<LiveSourceReadiness> = state.map {

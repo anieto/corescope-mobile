@@ -67,6 +67,7 @@
 		311D6C7B307BB9EE00E2EB70 /* BeaconPacketReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 311D6C7A307BB9EE00E2EB70 /* BeaconPacketReader.swift */; };
 		311D6C7D307BBA6500E2EB70 /* BeaconAPITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 311D6C7C307BBA6500E2EB70 /* BeaconAPITests.swift */; };
 		311D6C7F307C422300E2EB70 /* BeaconNodeReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 311D6C7E307C422300E2EB70 /* BeaconNodeReader.swift */; };
+		AB4A94D6B9C74CA8881BF707 /* BeaconRecordedRoutes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 617B70B382964E33A5D51020 /* BeaconRecordedRoutes.swift */; };
 		311D6C81307C431200E2EB70 /* BeaconObserverReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 311D6C80307C431200E2EB70 /* BeaconObserverReader.swift */; };
 		311D6C83307C43EC00E2EB70 /* BeaconRegionReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 311D6C82307C43EC00E2EB70 /* BeaconRegionReader.swift */; };
 		311D6C85307C44E700E2EB70 /* BeaconLiveProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 311D6C84307C44E700E2EB70 /* BeaconLiveProtocol.swift */; };
@@ -283,6 +284,7 @@
 		DA62BCB6C18DFED45D3A8A68 /* SavedPlansPackageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26F53FC96C7EEBF97039323C /* SavedPlansPackageTests.swift */; };
 		DAAB4861A12F70E15A9DBA56 /* PacketFeedCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB52868AE176502884D9781C /* PacketFeedCache.swift */; };
 		DB22D3F08439100648510953 /* NodeDetailScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CE357DF8B6328C61A2E23E4 /* NodeDetailScreen.swift */; };
+		9D80BDE09D6D4701B4B82C28 /* BeaconRecordedRoutesSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51804BA227F749828C6DD8BD /* BeaconRecordedRoutesSection.swift */; };
 		DB80D27514CDA4369FBCEA12 /* NodeCheckLiveTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97E7E9BED57E2FAB3A1D0FBE /* NodeCheckLiveTest.swift */; };
 		DB9DEC9ABF59879D2D850970 /* AppFont.swift in Sources */ = {isa = PBXBuildFile; fileRef = E583994A85C1799754185206 /* AppFont.swift */; };
 		DB9F44BFCC24A15FC2881340 /* LearnButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF13FD215F4B08F58FE9D5B0 /* LearnButton.swift */; };
@@ -351,6 +353,7 @@
 		29E28B950F28EA62CB22D383 /* DataLoadStatusView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataLoadStatusView.swift; sourceTree = "<group>"; };
 		2B296BB4A0028909CEC54B69 /* ReadableColor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadableColor.swift; sourceTree = "<group>"; };
 		2CE357DF8B6328C61A2E23E4 /* NodeDetailScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NodeDetailScreen.swift; sourceTree = "<group>"; };
+		51804BA227F749828C6DD8BD /* BeaconRecordedRoutesSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeaconRecordedRoutesSection.swift; sourceTree = "<group>"; };
 		2E1E309A8A435B7E5A61ADE9 /* MapLocationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapLocationManager.swift; sourceTree = "<group>"; };
 		2E2EC00A7A3C4F94ADBB0C1F /* PortableCoverageResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortableCoverageResult.swift; sourceTree = "<group>"; };
 		2E4B452149BEAF7E22ED8F50 /* MyNodesPrototype.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyNodesPrototype.swift; sourceTree = "<group>"; };
@@ -395,6 +398,7 @@
 		311D6C7A307BB9EE00E2EB70 /* BeaconPacketReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeaconPacketReader.swift; sourceTree = "<group>"; };
 		311D6C7C307BBA6500E2EB70 /* BeaconAPITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeaconAPITests.swift; sourceTree = "<group>"; };
 		311D6C7E307C422300E2EB70 /* BeaconNodeReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeaconNodeReader.swift; sourceTree = "<group>"; };
+		617B70B382964E33A5D51020 /* BeaconRecordedRoutes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeaconRecordedRoutes.swift; sourceTree = "<group>"; };
 		311D6C80307C431200E2EB70 /* BeaconObserverReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeaconObserverReader.swift; sourceTree = "<group>"; };
 		311D6C82307C43EC00E2EB70 /* BeaconRegionReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeaconRegionReader.swift; sourceTree = "<group>"; };
 		311D6C84307C44E700E2EB70 /* BeaconLiveProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeaconLiveProtocol.swift; sourceTree = "<group>"; };
@@ -1039,6 +1043,7 @@
 			isa = PBXGroup;
 			children = (
 				2CE357DF8B6328C61A2E23E4 /* NodeDetailScreen.swift */,
+				51804BA227F749828C6DD8BD /* BeaconRecordedRoutesSection.swift */,
 				75CDCA22232763038FF030C6 /* NodeDetailViewModel.swift */,
 				177311C96A5748EDEC17934A /* NodeSignalQuality.swift */,
 				CD5219A5DB2C5DFB2F49A982 /* PacketDetailScreen.swift */,
@@ -1079,6 +1084,7 @@
 				311D6C78307BB9BB00E2EB70 /* BeaconAPIClient.swift */,
 				311D6C7A307BB9EE00E2EB70 /* BeaconPacketReader.swift */,
 				311D6C7E307C422300E2EB70 /* BeaconNodeReader.swift */,
+				617B70B382964E33A5D51020 /* BeaconRecordedRoutes.swift */,
 				311D6C80307C431200E2EB70 /* BeaconObserverReader.swift */,
 				311D6C82307C43EC00E2EB70 /* BeaconRegionReader.swift */,
 				311D6C84307C44E700E2EB70 /* BeaconLiveProtocol.swift */,
@@ -1414,6 +1420,7 @@
 				31DFA7FE308EA34100B8C681 /* NodePlannerScreen.swift in Sources */,
 				2CB0E2884918B39C50850A22 /* AnalyzerSourceRegistry.swift in Sources */,
 				311D6C7F307C422300E2EB70 /* BeaconNodeReader.swift in Sources */,
+				AB4A94D6B9C74CA8881BF707 /* BeaconRecordedRoutes.swift in Sources */,
 				14C15315F31A80B68EECD9B5 /* AppearanceSettings.swift in Sources */,
 				310F864A3096A423009EC5E8 /* DeploymentPlan.swift in Sources */,
 				310F864E3096B491009EC5E8 /* DeploymentPlanStore.swift in Sources */,
@@ -1490,6 +1497,7 @@
 				14BBB677BE2C96A01E15E7D3 /* Node.swift in Sources */,
 				311D6C81307C431200E2EB70 /* BeaconObserverReader.swift in Sources */,
 				DB22D3F08439100648510953 /* NodeDetailScreen.swift in Sources */,
+				9D80BDE09D6D4701B4B82C28 /* BeaconRecordedRoutesSection.swift in Sources */,
 				37EEBAD9BA7B400246063847 /* NodeDetailViewModel.swift in Sources */,
 				266438D9E68678257DCDA523 /* NodeSignalQuality.swift in Sources */,
 				311D6C7B307BB9EE00E2EB70 /* BeaconPacketReader.swift in Sources */,

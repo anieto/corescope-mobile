@@ -14,11 +14,11 @@ final class BeaconURLSocket: BeaconSocket {
     private let session: URLSession
     private let task: URLSessionWebSocketTask
 
-    init(url: URL) {
+    init(request: URLRequest) {
         let configuration = URLSessionConfiguration.ephemeral
         NodeScopeUserAgent.apply(to: configuration)
         session = URLSession(configuration: configuration)
-        var request = URLRequest(url: url, timeoutInterval: 20)
+        var request = request
         NodeScopeUserAgent.apply(to: &request)
         task = session.webSocketTask(with: request)
         task.maximumMessageSize = 1_048_576
@@ -58,7 +58,7 @@ final class BeaconLiveTransport {
     private let continuation: AsyncStream<Event>.Continuation
     private let client: BeaconAPIClient
     private let url: URL
-    private let makeSocket: @MainActor (URL) -> any BeaconSocket
+    private let makeSocket: @MainActor (URLRequest) -> any BeaconSocket
     private let sleep: @Sendable (TimeInterval) async throws -> Void
     private let now: @Sendable () -> Date
     private var subscriptions = BeaconLiveProtocol.Subscriptions()
@@ -76,7 +76,7 @@ final class BeaconLiveTransport {
 
     init(
         client: BeaconAPIClient, verifiedServerInfo: BeaconServerInfo,
-        makeSocket: @escaping @MainActor (URL) -> any BeaconSocket = { BeaconURLSocket(url: $0) },
+        makeSocket: @escaping @MainActor (URLRequest) -> any BeaconSocket = { BeaconURLSocket(request: $0) },
         sleep: @escaping @Sendable (TimeInterval) async throws -> Void = { try await Task.sleep(for: .seconds($0)) },
         now: @escaping @Sendable () -> Date = { .now }
     ) throws {
@@ -138,7 +138,24 @@ final class BeaconLiveTransport {
                 try await client.checkCooldown()
                 try client.sourceSession.check()
                 guard !ended else { return }
-                let socket = makeSocket(url)
+                let ticket: Ticket?
+                do {
+                    ticket = try await client.get(["ws-ticket"])
+                } catch BeaconAPIError.rateLimited(let deadline) {
+                    delay = max(delay, deadline.timeIntervalSince(now()))
+                    coolingDown = true
+                    ticket = nil
+                } catch {
+                    ticket = nil
+                }
+                try Task.checkCancellation()
+                try client.sourceSession.check()
+                guard !ended else { return }
+                var request = URLRequest(url: url, timeoutInterval: 20)
+                if let ticket, !ticket.ticket.isEmpty, ticket.expiresAt > now() {
+                    request.setValue(ticket.ticket, forHTTPHeaderField: "X-Beacon-Ticket")
+                }
+                let socket = makeSocket(request)
                 self.socket = socket
                 let generation = self.generation
                 startTimer(generation: generation)
@@ -199,6 +216,11 @@ final class BeaconLiveTransport {
             if Task.isCancelled { return }
             if case .failure = await backoff.result { attempt = 0 }
         }
+    }
+
+    private struct Ticket: Decodable, Sendable {
+        let ticket: String
+        let expiresAt: Date
     }
 
     private func stopSocket() {

@@ -240,6 +240,7 @@ private val SegmentChrome = 12.dp * 2 + 18.dp + 8.dp
 
 /** True while the selected analyzer is a Beacon server; screens use it to show [BeaconFeatureNotice]. */
 val LocalBeaconSource = staticCompositionLocalOf { false }
+internal val LocalBeaconBackend = staticCompositionLocalOf<org.nodescope.android.core.network.BeaconBackend?> { null }
 
 /** iOS `BeaconFeatureNotice`: why a CoreScope-only feature isn't shown for a Beacon source. */
 @Composable

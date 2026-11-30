@@ -2098,4 +2098,12 @@
         <item quantity="one">%1$s source</item>
         <item quantity="other">%1$s sources</item>
     </plurals>
+    <string name="packets_received_via">Received via</string>
+    <string name="map_region_outlines">Region outlines</string>
+    <string name="beacon_routes_to">Routes to…</string>
+    <string name="beacon_recorded_routes">Recorded routes</string>
+    <string name="beacon_routes_empty">Beacon hasn’t recorded a route between these nodes.</string>
+    <string name="beacon_routes_busy">Beacon is busy. Try again later.</string>
+    <string name="beacon_routes_error">Couldn’t load recorded routes.</string>
+    <string name="beacon_route_hops">Hops: %1$d</string>
 </resources>
