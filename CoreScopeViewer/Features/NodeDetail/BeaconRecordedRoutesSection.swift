@@ -138,7 +138,7 @@ private struct BeaconRecordedRouteMap: View {
 
     var body: some View {
         let points = route.hops.compactMap { hop -> CLLocationCoordinate2D? in
-            guard let lat = hop.node?.lat, let lng = hop.node?.lng,
+            guard let lat = hop.node?.latitude ?? hop.node?.lat, let lng = hop.node?.longitude ?? hop.node?.lng,
                   BeaconRegionReader.IATA.valid(latitude: lat, longitude: lng), lat != 0 || lng != 0 else { return nil }
             return CLLocationCoordinate2D(latitude: lat, longitude: lng)
         }

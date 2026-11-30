@@ -18,6 +18,7 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.*
 import org.junit.Test
 import org.nodescope.android.core.model.AnalyzerSelection
+import org.nodescope.android.core.model.Coordinate
 import org.nodescope.android.core.network.*
 
 /** Mirrors iOS BeaconAPITests: REST client, readers, backend and source resolution. */
@@ -768,7 +769,7 @@ class BeaconApiTest {
         val to = "b".repeat(64)
         val a = """{"items":[{"id":"$nodeId","publicKey":"$from","nodeType":2,"hashSize":2,"iatas":[{"iata":"AUS","lastHeard":10}]}],"hasMore":false}"""
         val b = """{"items":[{"id":"$nodeId","publicKey":"$to","nodeType":2,"iatas":[{"iata":"SAT","lastHeard":10}]}],"hasMore":false}"""
-        val hops = """[{"hashBytes":"aaaa","node":{"name":"Start"}},{"hashBytes":"bb"}]"""
+        val hops = """[{"hashBytes":"aaaa","node":{"name":"Start","latitude":40.403567,"longitude":-104.6988}},{"hashBytes":"bb"}]"""
         val wrongFrom = "aaaa" + "c".repeat(60)
         val wrongTo = "bb" + "c".repeat(62)
         val wrongSource = """[{"hashBytes":"aaaa","node":{"publicKey":"$wrongFrom"}},{"hashBytes":"bb"}]"""
@@ -778,11 +779,11 @@ class BeaconApiTest {
         val fake = FakeBeacon(mutableMapOf(
             "nodes?pubkey=$from" to Triple(200, a, null),
             "nodes?pubkey=$to" to Triple(200, b, null),
-            "routes/search?from=aaaa&to=bb&iatas=AUS" to Triple(200, """[{"hopCount":2,"lastSeen":10,"hops":$hops},
+            "routes/search?from=aaaa&to=bbbbbbbb&iatas=AUS" to Triple(200, """[{"hopCount":2,"lastSeen":10,"hops":$hops},
                 {"hopCount":2,"lastSeen":9,"hops":$resolved},
                 {"hopCount":2,"lastSeen":8,"hops":$wrongSource},
                 {"hopCount":2,"lastSeen":7,"hops":$wrongTarget}]""", null),
-            "routes/cross?fromHash=aaaa&toHash=bb&iatas=AUS%2CSAT" to Triple(200,
+            "routes/cross?fromHash=aaaa&toHash=bbbbbbbb&iatas=AUS%2CSAT" to Triple(200,
                 """[{"sourceSegment":$hops,"targetSegment":$hops,"totalHops":4,"crossHop":{"lastSeen":20}},
                     {"sourceSegment":$wrongSource,"targetSegment":$hops,"totalHops":4,"crossHop":{"lastSeen":19}}]""", null),
         ))
@@ -790,6 +791,7 @@ class BeaconApiTest {
         val routes = checkNotNull(backend.recordedRoutes(from, to, "AUS"))
         assertEquals(listOf(2, 2, 4), routes.map { it.hopCount })
         assertEquals(listOf("Start", "BB"), routes.first().hops.map { it.label })
+        assertEquals(Coordinate.valid(40.403567, -104.6988), routes.first().hops.first().node?.coordinate)
         assertEquals(listOf(10L, 9L, 20L), routes.map { it.lastSeen })
         assertNull(backend.recordedRoutes(from, to, null))
     }

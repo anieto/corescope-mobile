@@ -5,6 +5,8 @@ struct BeaconRecordedRoute: Sendable {
         struct Node: Decodable, Sendable {
             let publicKey: String?
             let name: String?
+            let latitude: Double?
+            let longitude: Double?
             let lat: Double?
             let lng: Double?
         }
@@ -55,7 +57,9 @@ extension BeaconBackend {
         async let toNode = nodeReader.nodeSummary(publicKey: target)
         let (a, b) = try await (fromNode, toNode)
         func prefix(_ key: String, node: BeaconNodeReader.Node?) -> String {
-            let width = node?.hashSize.flatMap { (1...4).contains($0) ? $0 : nil } ?? 1
+            // Beacon can match a longer query prefix to a route recorded with shorter hops.
+            // With no advertised width, narrow the search before the server applies its result limit.
+            let width = node?.hashSize.flatMap { (1...4).contains($0) ? $0 : nil } ?? 4
             return String(key.lowercased().prefix(width * 2))
         }
         let from = prefix(source, node: a)

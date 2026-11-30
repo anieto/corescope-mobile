@@ -1249,6 +1249,31 @@ struct BeaconAPITests {
         #expect(feature == nil)
     }
 
+    @Test func recordedRoutesUseFourBytesWhenHashSizeIsMissing() async throws {
+        let source = "aabbccdd" + String(repeating: "1", count: 56)
+        let target = "ac45eeff" + String(repeating: "2", count: 56)
+        let fromPath = "/api/v1/nodes?pubkey=\(source)"
+        let toPath = "/api/v1/nodes?pubkey=\(target)"
+        let search = "/api/v1/routes/search?from=aabbccdd&to=ac45eeff&iatas=DEN"
+        let fixtures: [String: Any] = [
+            fromPath: ["items": [], "hasMore": false],
+            toPath: ["items": [], "hasMore": false],
+            search: [[
+                "hopCount": 2, "lastSeen": 10,
+                "hops": [
+                    ["hashBytes": "aabb", "node": ["publicKey": source]],
+                    ["hashBytes": "ac45", "node": ["publicKey": target]]
+                ]
+            ]]
+        ]
+        let json = String(decoding: try JSONSerialization.data(withJSONObject: fixtures), as: UTF8.self)
+        let session = Self.session(targets: [fromPath, toPath, search], routes: json)
+        defer { session.invalidateAndCancel() }
+        let backend = try BeaconBackend(client: Self.client(session), verifiedServerInfo: .init(serverVersion: "2.3.4"))
+        let routes = try await backend.recordedRoutes(from: source, to: target, region: "DEN")
+        #expect(routes?.count == 1)
+    }
+
     @Test func recordedRoutesRejectResolvedPrefixCollisions() throws {
         let source = "aa" + String(repeating: "1", count: 62)
         let target = "bb" + String(repeating: "2", count: 62)
@@ -1279,7 +1304,7 @@ struct BeaconAPITests {
     @Test func routesDecodeTrimmedAndCrossRegionHops() throws {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .millisecondsSince1970
-        let hops = #"[{"hashBytes":"aa","node":{"name":"First","lat":29,"lng":-97}},{"hashBytes":"bb"}]"#
+        let hops = #"[{"hashBytes":"aa","node":{"name":"First","latitude":29,"longitude":-97}},{"hashBytes":"bb"}]"#
         let within = """
             {"hopCount":2,"lastSeen":1791664682240,"hops":\(hops)}
             """
@@ -1289,6 +1314,8 @@ struct BeaconAPITests {
         let route = try decoder.decode(BeaconRecordedRoute.WithinRegion.self, from: Data(within.utf8)).route
         let crossing = try decoder.decode(BeaconRecordedRoute.CrossRegion.self, from: Data(cross.utf8)).route
         #expect(route.hopCount == 2)
+        #expect(route.hops.first?.node?.latitude == 29)
+        #expect(route.hops.first?.node?.longitude == -97)
         #expect(route.hops.map(\.label) == ["First", "BB"])
         #expect(crossing.hopCount == 4)
         #expect(crossing.hops.map(\.label) == ["First", "BB", "First", "BB"])

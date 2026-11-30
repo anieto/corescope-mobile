@@ -13,8 +13,15 @@ internal data class BeaconRecordedRoute(val hopCount: Int, val hops: List<Hop>, 
     }
 
     @Serializable
-    data class Node(val name: String? = null, val lat: Double? = null, val lng: Double? = null, val publicKey: String? = null) {
-        val coordinate: Coordinate? get() = Coordinate.gps(lat, lng)
+    data class Node(
+        val name: String? = null,
+        val latitude: Double? = null,
+        val longitude: Double? = null,
+        val lat: Double? = null,
+        val lng: Double? = null,
+        val publicKey: String? = null,
+    ) {
+        val coordinate: Coordinate? get() = Coordinate.gps(latitude ?: lat, longitude ?: lng)
     }
 
     fun matchesEndpoints(source: String, target: String): Boolean {
@@ -42,8 +49,10 @@ internal suspend fun BeaconBackend.recordedRoutes(source: String, target: String
         val to = async { nodeReader.nodeSummary(target) }
         val a = from.await()
         val b = to.await()
+        // Longer query prefixes also find routes recorded with shorter hops. With no advertised
+        // width, narrow the search before the server applies its result limit.
         fun prefix(key: String, node: BeaconNode?) =
-            key.lowercase().take(2 * (node?.hashSize?.takeIf { it in 1..4 } ?: 1))
+            key.lowercase().take(2 * (node?.hashSize?.takeIf { it in 1..4 } ?: 4))
         val fromHash = prefix(source, a)
         val toHash = prefix(target, b)
         val selected = region.orEmpty().split(",").map(String::trim).filter(String::isNotEmpty)
