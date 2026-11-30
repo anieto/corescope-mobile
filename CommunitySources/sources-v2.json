@@ -363,6 +363,108 @@
         41.76,
         -72.67
       ]
+    },
+    {
+      "id": "boston-mesh",
+      "type": "corescope",
+      "name": "Greater Boston Mesh",
+      "host": "analyzer.bostonme.sh",
+      "country": "US",
+      "subtitle": "Greater Boston and eastern Massachusetts",
+      "isDefault": false,
+      "serviceAreas": [
+        {
+          "country": "US",
+          "subdivision": "US-MA",
+          "subdivisionName": "Massachusetts",
+          "metros": [
+            {
+              "id": "boston",
+              "name": "Greater Boston",
+              "center": [
+                42.36,
+                -71.06
+              ]
+            }
+          ]
+        }
+      ],
+      "location": [
+        42.36,
+        -71.06
+      ],
+      "icon": "icons/boston-mesh.png"
+    },
+    {
+      "id": "new-england-mesh",
+      "type": "corescope",
+      "name": "New England Mesh",
+      "host": "analyzer.newenglandme.sh",
+      "country": "US",
+      "subtitle": "Combined feeds from CT Mesh, Greater Boston Mesh, and NHMesh",
+      "isDefault": false,
+      "serviceAreas": [
+        {
+          "country": "US",
+          "subdivision": "US-CT",
+          "subdivisionName": "Connecticut",
+          "metros": []
+        },
+        {
+          "country": "US",
+          "subdivision": "US-MA",
+          "subdivisionName": "Massachusetts",
+          "metros": [
+            {
+              "id": "boston",
+              "name": "Greater Boston",
+              "center": [
+                42.36,
+                -71.06
+              ]
+            }
+          ]
+        },
+        {
+          "country": "US",
+          "subdivision": "US-NH",
+          "subdivisionName": "New Hampshire",
+          "metros": [
+            {
+              "id": "concord-nh",
+              "name": "Concord",
+              "center": [
+                43.21,
+                -71.54
+              ]
+            }
+          ]
+        }
+      ],
+      "icon": "icons/new-england-mesh.png",
+      "location": [
+        42.26,
+        -71.8
+      ],
+      "feedImports": [
+        {
+          "community": "CT Mesh",
+          "sourceId": "ct-mesh",
+          "subdivision": "US-CT",
+          "scope": "Connecticut"
+        },
+        {
+          "community": "Greater Boston Mesh",
+          "sourceId": "boston-mesh",
+          "subdivision": "US-MA",
+          "scope": "Eastern Massachusetts"
+        },
+        {
+          "community": "NHMesh",
+          "subdivision": "US-NH",
+          "scope": "New Hampshire"
+        }
+      ]
     }
   ]
 }
