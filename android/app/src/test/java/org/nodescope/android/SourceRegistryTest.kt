@@ -2,6 +2,10 @@ package org.nodescope.android
 
 import java.io.File
 import java.util.Locale
+import javax.xml.parsers.DocumentBuilderFactory
+import org.w3c.dom.Element
+import org.nodescope.android.feature.onboarding.countedSourceHeader
+import org.nodescope.android.feature.onboarding.serviceAreaLabel
 import org.junit.Assert.*
 import org.junit.Test
 import org.nodescope.android.core.model.AnalyzerSource
@@ -55,6 +59,52 @@ class SourceRegistryTest {
         val visitor = AnalyzerSourceChoices(sources, "MX", Locale.US)
         assertTrue(visitor.customFirst)
         assertEquals(listOf("BR", "CA", "US", null), visitor.countrySections().map { it.country })
+    }
+
+    @Test fun pickerLabelsRespectCountryContextAndCountGroupedSources() {
+        val sources = decodeSourceRegistryV2(File("../../CommunitySources/sources-v2.json").readText()).sources
+        val ct = sources.first { it.id == "ct-mesh" }
+        val br = sources.first { it.id == "mesh-sorocaba" }
+        val multi = ct.copy(serviceAreas = ct.serviceAreas.orEmpty() + br.serviceAreas.orEmpty())
+        fun area(source: AnalyzerSource, country: String?) =
+            serviceAreaLabel(source.serviceAreas.orEmpty(), country, Locale.US)
+
+        val sections = AnalyzerSourceChoices(sources, "US", Locale.US).countrySections()
+        assertEquals("Connecticut", area(ct, sections.first { ct in it.sources }.country))
+        assertEquals("Sorocaba, São Paulo", area(br, sections.first { br in it.sources }.country))
+        assertEquals("Connecticut", area(ct, "US"))
+        assertEquals("Sorocaba, São Paulo, Brazil", area(br, "US"))
+        assertEquals("Connecticut, United States", area(ct, "BR"))
+        assertEquals("Sorocaba, São Paulo", area(br, "BR"))
+        assertEquals("Connecticut, United States", area(ct, null))
+        assertEquals("Sorocaba, São Paulo, Brazil", area(br, null))
+        assertEquals("Sorocaba, São Paulo, Brazil · Connecticut", area(multi, "US"))
+        assertEquals("Sorocaba, São Paulo · Connecticut, United States", area(multi, "BR"))
+        assertEquals("Sorocaba, São Paulo, Brazil · Connecticut, United States", area(multi, null))
+        assertNull(area(ct.copy(serviceAreas = null), "US"))
+        assertEquals(listOf("United States · 12", "Brazil · 1"),
+            sections.map { countedSourceHeader(it.name ?: "Other", it.sources.size, Locale.US) })
+        assertEquals("Other · 1", countedSourceHeader("Other", 1, Locale.US))
+    }
+
+    @Test fun pickerSourceCountResourcesProvideBothPluralForms() {
+        val translations = listOf(
+            Triple("values", "1 source", "12 sources"),
+            Triple("values-es", "1 fuente", "12 fuentes"),
+            Triple("values-pt-rBR", "1 fonte", "12 fontes"),
+        )
+        for ((folder, one, other) in translations) {
+            val document = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+                .parse(File("src/main/res/$folder/strings.xml"))
+            val plurals = document.getElementsByTagName("plurals")
+            val sourceCount = (0 until plurals.length).map { plurals.item(it) as Element }
+                .single { it.getAttribute("name") == "onboarding_source_count" }
+            val items = sourceCount.getElementsByTagName("item")
+            val formats = (0 until items.length).map { items.item(it) as Element }
+                .associate { it.getAttribute("quantity") to it.textContent }
+            assertEquals(one, String.format(formats.getValue("one"), "1"))
+            assertEquals(other, String.format(formats.getValue("other"), "12"))
+        }
     }
 
     @Test fun nearestSortKeepsTiesAndUnlocatedEntriesInFileOrder() {

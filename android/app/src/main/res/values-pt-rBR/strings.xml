@@ -2108,4 +2108,8 @@
     <string name="widget_choose_nodes_title">Escolha os nós</string>
     <string name="widget_choose_nodes_description">Selecione até três nós. O widget compacto mostra o primeiro. Aumente a altura para ver mais nós.</string>
     <string name="widget_save_selection">Salvar seleção</string>
+    <plurals name="onboarding_source_count">
+        <item quantity="one">%1$s fonte</item>
+        <item quantity="other">%1$s fontes</item>
+    </plurals>
 </resources>

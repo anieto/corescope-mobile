@@ -2108,4 +2108,8 @@
     <string name="widget_choose_nodes_title">Elige nodos</string>
     <string name="widget_choose_nodes_description">Selecciona hasta tres nodos. El widget compacto muestra el primero. Aumenta la altura para ver más nodos.</string>
     <string name="widget_save_selection">Guardar selección</string>
+    <plurals name="onboarding_source_count">
+        <item quantity="one">%1$s fuente</item>
+        <item quantity="other">%1$s fuentes</item>
+    </plurals>
 </resources>

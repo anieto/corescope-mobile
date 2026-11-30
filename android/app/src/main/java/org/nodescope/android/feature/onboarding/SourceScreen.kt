@@ -2,6 +2,7 @@ package org.nodescope.android.feature.onboarding
 
 import android.icu.text.ListFormatter
 import androidx.compose.ui.text.font.FontStyle
+import java.text.NumberFormat
 import java.util.Locale
 import org.nodescope.android.core.model.AnalyzerServiceArea
 
@@ -35,7 +36,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -135,15 +140,23 @@ fun SourceScreen(
                     SectionLabel(stringResource(R.string.onboarding_nearest_to_you), Modifier.padding(horizontal = 4.dp))
                 }
                 items(choices.nearest(origin, texasBoundary.value), key = { "source_${it.id}" }) {
-                    CommunitySourceRow(it, currentHost, saving, onSave, icons)
+                    CommunitySourceRow(it, currentHost, saving, onSave, icons, choices.userCountry)
                 }
             } else {
                 for (section in choices.countrySections()) {
                     item("section_${section.country}") {
-                        SectionLabel(section.name ?: stringResource(R.string.onboarding_other_sources), Modifier.padding(horizontal = 4.dp))
+                        val title = section.name ?: stringResource(R.string.onboarding_other_sources)
+                        val count = section.sources.size
+                        val locale = LocalConfiguration.current.locales[0]
+                        val countLabel = pluralStringResource(R.plurals.onboarding_source_count, count, localizedSourceCount(count, locale))
+                        SectionLabel(countedSourceHeader(title, count, locale), Modifier.padding(horizontal = 4.dp)
+                            .clearAndSetSemantics {
+                                heading()
+                                contentDescription = "$title, $countLabel"
+                            })
                     }
                     items(section.sources, key = { "source_${it.id}" }) {
-                        CommunitySourceRow(it, currentHost, saving, onSave, icons)
+                        CommunitySourceRow(it, currentHost, saving, onSave, icons, section.country)
                     }
                 }
             }
@@ -159,7 +172,7 @@ fun SourceScreen(
 
 @Composable
 private fun CommunitySourceRow(source: AnalyzerSource, currentHost: String, saving: Boolean,
-                               onSave: (String) -> Unit, icons: SourceIcons?) {
+                               onSave: (String) -> Unit, icons: SourceIcons?, redundantCountry: String?) {
     val current = runCatching { normalizeHost(source.host) }.getOrNull().equals(currentHost, true)
     Card(onClick = { onSave(source.host) }, enabled = !saving,
         colors = meshCardColors(),
@@ -176,7 +189,7 @@ private fun CommunitySourceRow(source: AnalyzerSource, currentHost: String, savi
                     Text(subtitle, style = MaterialTheme.typography.bodySmall,
                         fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                val area = serviceAreaLabel(source.serviceAreas.orEmpty(), LocalConfiguration.current.locales[0])
+                val area = serviceAreaLabel(source.serviceAreas.orEmpty(), redundantCountry, LocalConfiguration.current.locales[0])
                 if (area != null) {
                     Text(area, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
                 } else {
@@ -189,10 +202,15 @@ private fun CommunitySourceRow(source: AnalyzerSource, currentHost: String, savi
     }
 }
 
-private fun serviceAreaLabel(areas: List<AnalyzerServiceArea>, locale: Locale): String? {
+private fun localizedSourceCount(count: Int, locale: Locale): String =
+    NumberFormat.getIntegerInstance(locale).format(count)
+
+internal fun countedSourceHeader(title: String, count: Int, locale: Locale): String =
+    "$title · ${localizedSourceCount(count, locale)}"
+
+internal fun serviceAreaLabel(areas: List<AnalyzerServiceArea>, redundantCountry: String?, locale: Locale): String? {
     val countries = areas.groupBy { it.country }.toSortedMap()
-    if (countries.isEmpty()) return null
-    return countries.entries.joinToString(" · ") { (country, countryAreas) ->
+    return countries.entries.mapNotNull { (country, countryAreas) ->
         val labels = countryAreas.mapNotNull { area ->
             val region = area.subdivisionName ?: area.subdivision
             area.metros.singleOrNull()?.let { metro ->
@@ -201,11 +219,11 @@ private fun serviceAreaLabel(areas: List<AnalyzerServiceArea>, locale: Locale): 
         }
         val name = runCatching { Locale.Builder().setRegion(country).build().getDisplayCountry(locale) }
             .getOrDefault(country).ifBlank { country }
-        if (labels.isEmpty()) name else {
-            val regions = ListFormatter.getInstance(locale).format(labels)
-            if (country == "US" && countries.size == 1) regions else "$regions, $name"
+        if (labels.isEmpty()) name.takeUnless { country == redundantCountry } else {
+            val regions = labels.singleOrNull() ?: ListFormatter.getInstance(locale).format(labels)
+            if (country == redundantCountry) regions else "$regions, $name"
         }
-    }
+    }.joinToString(" · ").ifEmpty { null }
 }
 
 private fun LazyListScope.customAnalyzerItems(

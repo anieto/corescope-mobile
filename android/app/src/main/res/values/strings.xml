@@ -2094,4 +2094,8 @@
     <string name="widget_choose_nodes_title">Choose nodes</string>
     <string name="widget_choose_nodes_description">Select up to three nodes. The compact widget shows the first. Make the widget taller to see more nodes.</string>
     <string name="widget_save_selection">Save selection</string>
+    <plurals name="onboarding_source_count">
+        <item quantity="one">%1$s source</item>
+        <item quantity="other">%1$s sources</item>
+    </plurals>
 </resources>

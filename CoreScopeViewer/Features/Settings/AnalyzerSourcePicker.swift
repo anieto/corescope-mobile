@@ -90,21 +90,29 @@ struct AnalyzerSourcePickerScreen: View {
     private var communitySections: some View {
         if let location {
             communitySection(choices.nearest(to: location), title: String(localized: "Nearest to you"),
-                             showsFooter: true)
+                             redundantCountry: choices.userCountry, showsCount: false, showsFooter: true)
         } else {
             let sections = choices.countrySections
             ForEach(sections) { section in
                 communitySection(section.sources, title: section.name ?? String(localized: "Other"),
+                                 redundantCountry: section.country, showsCount: true,
                                  showsFooter: section.id == sections.last?.id)
             }
         }
     }
 
-    private func communitySection(_ sources: [AnalyzerSource], title: String, showsFooter: Bool) -> some View {
+    private func communitySection(_ sources: [AnalyzerSource], title: String,
+                                  redundantCountry: String?, showsCount: Bool, showsFooter: Bool) -> some View {
         Section {
-            ForEach(sources, content: sourceRow)
+            ForEach(sources) { sourceRow($0, redundantCountry: redundantCountry) }
         } header: {
-            Text(title).font(.monaspace(.footnote))
+            if showsCount {
+                Text(Self.countedHeader(title, count: sources.count, locale: locale))
+                    .font(.monaspace(.footnote))
+                    .accessibilityLabel(Text(verbatim: "\(title), \(Self.sourceCountLabel(sources.count, locale: locale))"))
+            } else {
+                Text(title).font(.monaspace(.footnote))
+            }
         } footer: {
             if showsFooter {
                 Text("Community sources are fetched from NodeScope’s source registry when available.")
@@ -116,8 +124,8 @@ struct AnalyzerSourcePickerScreen: View {
         .instrumentListRows(colorScheme: colorScheme)
     }
 
-    private func sourceRow(_ source: AnalyzerSource) -> some View {
-        let area = serviceAreaLabel(for: source)
+    private func sourceRow(_ source: AnalyzerSource, redundantCountry: String?) -> some View {
+        let area = Self.serviceAreaLabel(for: source, redundantCountry: redundantCountry, locale: locale)
         return Button {
             select(source.host)
         } label: {
@@ -168,10 +176,18 @@ struct AnalyzerSourcePickerScreen: View {
         .buttonStyle(.plain)
     }
 
-    private func serviceAreaLabel(for source: AnalyzerSource) -> String? {
+    static func countedHeader(_ title: String, count: Int, locale: Locale) -> String {
+        "\(title) · \(count.formatted(.number.locale(locale)))"
+    }
+
+    static func sourceCountLabel(_ count: Int, locale: Locale, bundle: Bundle = .main) -> String {
+        String(localized: "\(count) sources", bundle: bundle, locale: locale)
+    }
+
+    static func serviceAreaLabel(for source: AnalyzerSource, redundantCountry: String?, locale: Locale) -> String? {
         let areas = source.serviceAreas ?? []
         let countries = Array(Set(areas.map(\.country))).sorted()
-        let labels = countries.map { country in
+        let labels = countries.compactMap { country -> String? in
             let labels = areas.filter { $0.country == country }.compactMap { area -> String? in
                 let region = area.subdivisionName ?? area.subdivision
                 if let metros = area.metros, metros.count == 1, let metro = metros.first {
@@ -180,9 +196,11 @@ struct AnalyzerSourcePickerScreen: View {
                 return region
             }
             let countryName = locale.localizedString(forRegionCode: country) ?? country
-            if labels.isEmpty { return countryName }
-            let regions = ListFormatter.localizedString(byJoining: labels)
-            return country == "US" && countries.count == 1 ? regions : "\(regions), \(countryName)"
+            if labels.isEmpty { return country == redundantCountry ? nil : countryName }
+            let formatter = ListFormatter()
+            formatter.locale = locale
+            let regions = formatter.string(from: labels) ?? labels.joined(separator: ", ")
+            return country == redundantCountry ? regions : "\(regions), \(countryName)"
         }
         return labels.isEmpty ? nil : labels.joined(separator: " · ")
     }

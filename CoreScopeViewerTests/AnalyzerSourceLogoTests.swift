@@ -189,6 +189,56 @@ struct AnalyzerSourceLogoTests {
         #expect(try JSONDecoder().decode(AnalyzerSource.self, from: Data(without.utf8)).icon == nil)
     }
 
+    @Test func pickerLabelsRespectCountryContextAndCountGroupedSources() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("CommunitySources/sources-v2.json"))
+        let sources = try JSONDecoder().decode(AnalyzerSourceRegistryDocument.self, from: data).sources
+        let locale = Locale(identifier: "en_US")
+        let choices = AnalyzerSourceChoices(sources: sources, userCountry: "US", displayLocale: locale)
+        let ct = try #require(sources.first { $0.id == "ct-mesh" })
+        let br = try #require(sources.first { $0.id == "mesh-sorocaba" })
+        let multi = try JSONDecoder().decode(AnalyzerSource.self, from: Data(
+            #"{"id":"multi","name":"Multi","host":"multi.example","subtitle":"","isDefault":false,"serviceAreas":[{"country":"US","subdivisionName":"Connecticut"},{"country":"BR","subdivisionName":"São Paulo"}]}"#.utf8
+        ))
+
+        func area(_ source: AnalyzerSource, _ country: String?) -> String? {
+            AnalyzerSourcePickerScreen.serviceAreaLabel(for: source, redundantCountry: country, locale: locale)
+        }
+
+        let sections = choices.countrySections
+        let usSection = try #require(sections.first { $0.sources.contains(ct) })
+        let brSection = try #require(sections.first { $0.sources.contains(br) })
+        #expect(area(ct, usSection.country) == "Connecticut")
+        #expect(area(br, brSection.country) == "Sorocaba, São Paulo")
+        #expect(area(ct, "US") == "Connecticut")
+        #expect(area(br, "US") == "Sorocaba, São Paulo, Brazil")
+        #expect(area(ct, "BR") == "Connecticut, United States")
+        #expect(area(br, "BR") == "Sorocaba, São Paulo")
+        #expect(area(ct, nil) == "Connecticut, United States")
+        #expect(area(br, nil) == "Sorocaba, São Paulo, Brazil")
+        #expect(area(multi, "US") == "São Paulo, Brazil · Connecticut")
+        #expect(area(multi, "BR") == "São Paulo · Connecticut, United States")
+        #expect(area(multi, nil) == "São Paulo, Brazil · Connecticut, United States")
+        let headers = sections.map {
+            AnalyzerSourcePickerScreen.countedHeader($0.name ?? "Other", count: $0.sources.count, locale: locale)
+        }
+        #expect(headers == ["United States · 12", "Brazil · 1"])
+        #expect(AnalyzerSourcePickerScreen.countedHeader("Other", count: 1, locale: locale) == "Other · 1")
+    }
+
+    @Test(arguments: [
+        ("en", "1 source", "12 sources"),
+        ("es", "1 fuente", "12 fuentes"),
+        ("pt-BR", "1 fonte", "12 fontes"),
+    ])
+    func pickerSourceCountsPluralize(language: String, one: String, many: String) throws {
+        let url = try #require(Bundle.main.url(forResource: language, withExtension: "lproj"))
+        let bundle = try #require(Bundle(url: url))
+        let locale = Locale(identifier: language)
+        #expect(AnalyzerSourcePickerScreen.sourceCountLabel(1, locale: locale, bundle: bundle) == one)
+        #expect(AnalyzerSourcePickerScreen.sourceCountLabel(12, locale: locale, bundle: bundle) == many)
+    }
+
     @Test func coloradoBeaconPublishesStatewideInitialViewport() throws {
         let repositoryRoot = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
