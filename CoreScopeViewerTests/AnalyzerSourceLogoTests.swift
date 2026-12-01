@@ -331,7 +331,7 @@ struct AnalyzerSourceLogoTests {
         #expect(try JSONDecoder().decode(AnalyzerSource.self, from: Data(without.utf8)).icon == nil)
     }
 
-    @Test func pickerLabelsRespectCountryContextAndCountGroupedSources() throws {
+    @Test @MainActor func pickerLabelsRespectCountryContextAndCountGroupedSources() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let data = try Data(contentsOf: root.appendingPathComponent("CommunitySources/sources-v2.json"))
         let sources = try JSONDecoder().decode(AnalyzerSourceRegistryDocument.self, from: data).sources
@@ -373,7 +373,7 @@ struct AnalyzerSourceLogoTests {
         ("es", "1 fuente", "12 fuentes"),
         ("pt-BR", "1 fonte", "12 fontes"),
     ])
-    func pickerSourceCountsPluralize(language: String, one: String, many: String) throws {
+    @MainActor func pickerSourceCountsPluralize(language: String, one: String, many: String) throws {
         let url = try #require(Bundle.main.url(forResource: language, withExtension: "lproj"))
         let bundle = try #require(Bundle(url: url))
         let locale = Locale(identifier: language)
