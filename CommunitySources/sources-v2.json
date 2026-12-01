@@ -469,6 +469,48 @@
       ]
     },
     {
+      "id": "lehigh-valley-mesh",
+      "type": "corescope",
+      "name": "Lehigh Valley Mesh",
+      "host": "map.lvmesh.com",
+      "website": "https://lvmesh.com/",
+      "country": "US",
+      "subtitle": "The Lehigh Valley",
+      "isDefault": false,
+      "serviceAreas": [
+        {
+          "country": "US",
+          "subdivision": "US-PA",
+          "subdivisionName": "Pennsylvania",
+          "metros": [
+            {
+              "id": "allentown-bethlehem-easton",
+              "name": "Allentown–Bethlehem–Easton",
+              "center": [
+                40.6,
+                -75.49
+              ]
+            }
+          ]
+        },
+        {
+          "country": "US",
+          "subdivision": "US-NJ",
+          "subdivisionName": "New Jersey",
+          "metros": []
+        }
+      ],
+      "location": [
+        40.6,
+        -75.49
+      ],
+      "mapCenter": [
+        40.6,
+        -75.49
+      ],
+      "icon": "icons/lehigh-valley-mesh.png"
+    },
+    {
       "id": "mesh-sorocaba",
       "type": "corescope",
       "name": "Mesh Sorocaba",
