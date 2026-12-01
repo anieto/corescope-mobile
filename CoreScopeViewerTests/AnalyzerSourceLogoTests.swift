@@ -364,7 +364,7 @@ struct AnalyzerSourceLogoTests {
         let headers = sections.map {
             AnalyzerSourcePickerScreen.countedHeader($0.name ?? "Other", count: $0.sources.count, locale: locale)
         }
-        #expect(headers == ["United States · 12", "Brazil · 1"])
+        #expect(headers == ["United States · 13", "Brazil · 1"])
         #expect(AnalyzerSourcePickerScreen.countedHeader("Other", count: 1, locale: locale) == "Other · 1")
     }
 

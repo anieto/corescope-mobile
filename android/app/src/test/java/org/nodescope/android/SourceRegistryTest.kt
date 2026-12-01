@@ -82,7 +82,7 @@ class SourceRegistryTest {
         assertEquals("Sorocaba, São Paulo · Connecticut, United States", area(multi, "BR"))
         assertEquals("Sorocaba, São Paulo, Brazil · Connecticut, United States", area(multi, null))
         assertNull(area(ct.copy(serviceAreas = null), "US"))
-        assertEquals(listOf("United States · 12", "Brazil · 1"),
+        assertEquals(listOf("United States · 13", "Brazil · 1"),
             sections.map { countedSourceHeader(it.name ?: "Other", it.sources.size, Locale.US) })
         assertEquals("Other · 1", countedSourceHeader("Other", 1, Locale.US))
     }
