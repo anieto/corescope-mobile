@@ -228,6 +228,36 @@ struct CoreScopeAccountSyncTests {
         #expect(restarted.items.first { $0.entityID == c }?.title == "Roof")
     }
 
+    @Test @MainActor func roamingPreservesHomeAccountAndFavoritesAcrossRelaunch() throws {
+        let suite = "roaming-favorites-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let analyzer = AnalyzerSettings(defaults: defaults)
+        analyzer.host = "home.fixture"
+        let home = analyzer.baseURL.absoluteString
+        let accounts = CoreScopeAccountSelectionStore(defaults: defaults)
+        try accounts.save(CoreScopeAccountSelectionState(remote: settings([a])), origin: home, userID: 7)
+        accounts.activate(origin: home, userID: 7)
+        let favorites = FavoritesStore(defaults: defaults, accountStore: accounts)
+
+        analyzer.beginVisit(to: "visiting.fixture")
+        favorites.applyAccountNodes([b], names: [b: "Visited node"], source: analyzer.host)
+        #expect(accounts.isActive(source: "home.fixture"))
+        #expect(!accounts.isActive(source: "visiting.fixture"))
+        #expect(favorites.contains(kind: .node, entityID: a, source: "home.fixture"))
+
+        let restarted = AnalyzerSettings(defaults: defaults)
+        let restartedAccounts = CoreScopeAccountSelectionStore(defaults: defaults)
+        let restartedFavorites = FavoritesStore(defaults: defaults, accountStore: restartedAccounts)
+        #expect(restarted.host == "visiting.fixture")
+        restarted.returnToHomeSource()
+        #expect(restarted.host == "home.fixture")
+        #expect(restartedAccounts.isActive(source: "home.fixture"))
+        #expect(restartedFavorites.contains(kind: .node, entityID: a, source: "home.fixture"))
+        #expect(restartedFavorites.contains(kind: .node, entityID: b, source: "visiting.fixture"))
+    }
+
     @Test @MainActor func signInOfferIsRememberedPerAccountAndSource() throws {
         let suite = "favorites-offer-\(UUID())"
         let defaults = try #require(UserDefaults(suiteName: suite))

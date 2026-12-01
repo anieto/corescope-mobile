@@ -24,6 +24,8 @@ targets:
       - path: shared/widget/MyNodesWidgetCatalog.swift
       - path: shared/analyzer-sources/texas-boundary.json
         buildPhase: resources
+      - path: shared/analyzer-sources/us-state-boundaries.json
+        buildPhase: resources
     dependencies:
       - target: MyNodesPrototype
     settings:
@@ -38,7 +40,7 @@ targets:
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_NSCameraUsageDescription: NodeVision uses the camera to show the direction of nearby mesh nodes.
-        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: Your location helps center maps, sort analyzer sources by distance, and guide you in Field Tools and NodeVision while you use the app.
+        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: Your location helps center maps, sort analyzer sources, suggest local sources when you opt into Mesh Roaming, and guide you in Field Tools and NodeVision.
         INFOPLIST_KEY_CFBundleDisplayName: NodeScope
         INFOPLIST_KEY_CFBundleIconName: AppIcon
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities

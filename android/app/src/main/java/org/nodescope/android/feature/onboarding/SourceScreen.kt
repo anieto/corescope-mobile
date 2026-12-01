@@ -171,8 +171,9 @@ fun SourceScreen(
 }
 
 @Composable
-private fun CommunitySourceRow(source: AnalyzerSource, currentHost: String, saving: Boolean,
-                               onSave: (String) -> Unit, icons: SourceIcons?, redundantCountry: String?) {
+internal fun CommunitySourceRow(source: AnalyzerSource, currentHost: String, saving: Boolean,
+                               onSave: (String) -> Unit, icons: SourceIcons?, redundantCountry: String?,
+                               actions: (@Composable () -> Unit)? = null) {
     val current = runCatching { normalizeHost(source.host) }.getOrNull().equals(currentHost, true)
     Card(onClick = { onSave(source.host) }, enabled = !saving,
         colors = meshCardColors(),
@@ -198,6 +199,11 @@ private fun CommunitySourceRow(source: AnalyzerSource, currentHost: String, savi
                 }
             }
             if (current) Icon(Icons.Outlined.CheckCircle, stringResource(R.string.onboarding_selected), tint = MaterialTheme.colorScheme.primary)
+        }
+        if (actions != null) {
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
+                actions()
+            }
         }
     }
 }

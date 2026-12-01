@@ -3,12 +3,14 @@
 @MainActor
 final class MapLocationManager: NSObject, @preconcurrency CLLocationManagerDelegate {
     private let locationManager = CLLocationManager()
-    private var completion: ((CLLocationCoordinate2D) -> Void)?
+    private var completion: ((CLLocation) -> Void)?
     private var failure: (() -> Void)?
     private var timeoutTask: Task<Void, Never>?
 
+    var authorizationStatus: CLAuthorizationStatus { locationManager.authorizationStatus }
+
     var isAuthorized: Bool {
-        switch locationManager.authorizationStatus {
+        switch authorizationStatus {
         case .authorizedAlways, .authorizedWhenInUse: true
         default: false
         }
@@ -25,6 +27,16 @@ final class MapLocationManager: NSObject, @preconcurrency CLLocationManagerDeleg
         completion: @escaping (CLLocationCoordinate2D) -> Void,
         failure: @escaping () -> Void
     ) {
+        requestLocationFix(allowsAuthorizationPrompt: allowsAuthorizationPrompt, completion: {
+            completion($0.coordinate)
+        }, failure: failure)
+    }
+
+    func requestLocationFix(
+        allowsAuthorizationPrompt: Bool = true,
+        completion: @escaping (CLLocation) -> Void,
+        failure: @escaping () -> Void
+    ) {
         self.completion = completion
         self.failure = failure
 
@@ -37,7 +49,7 @@ final class MapLocationManager: NSObject, @preconcurrency CLLocationManagerDeleg
             }
         case .authorizedAlways, .authorizedWhenInUse:
             if let cachedLocation = locationManager.location, isUsable(cachedLocation) {
-                finish(with: cachedLocation.coordinate)
+                finish(with: cachedLocation)
             } else {
                 startLocationUpdate()
             }
@@ -65,7 +77,7 @@ final class MapLocationManager: NSObject, @preconcurrency CLLocationManagerDeleg
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard completion != nil, let location = locations.last(where: isUsable) else { return }
-        finish(with: location.coordinate)
+        finish(with: location)
     }
 
     /// Cancel when a caller leaves its editor, without delivering a late result into a draft.
@@ -97,21 +109,23 @@ final class MapLocationManager: NSObject, @preconcurrency CLLocationManagerDeleg
         }
     }
 
-    private func finish(with coordinate: CLLocationCoordinate2D) {
+    private func finish(with location: CLLocation) {
         timeoutTask?.cancel()
         timeoutTask = nil
         locationManager.stopUpdatingLocation()
-        completion?(coordinate)
+        let callback = completion
         completion = nil
         failure = nil
+        callback?(location)
     }
 
     private func finishWithFailure() {
         timeoutTask?.cancel()
         timeoutTask = nil
         locationManager.stopUpdatingLocation()
-        failure?()
+        let callback = failure
         completion = nil
         failure = nil
+        callback?()
     }
 }

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SettingsScreen: View {
     let resetID: UUID
+    let showMapAfterVisit: () -> Void
 
     @Environment(AnalyzerSettings.self) private var settings
     @State private var showsWhatsNew = false
@@ -92,9 +93,28 @@ struct SettingsScreen: View {
                                 title: "Choose Source",
                                 value: nil,
                                 symbol: "point.3.connected.trianglepath.dotted",
-                                sourceName: settings.host,
-                                isConnected: liveFeed.isConnected,
-                                connectionError: liveFeed.lastError
+                                sourceName: settings.homeHost,
+                                isConnected: settings.visitingHost == nil ? liveFeed.isConnected : nil,
+                                connectionError: settings.visitingHost == nil ? liveFeed.lastError : nil
+                            )
+                        }
+                        .buttonStyle(.plain)
+
+                        Divider()
+
+                        NavigationLink {
+                            AnalyzerSourcePickerScreen(
+                                selectedHost: $hostInput,
+                                appliesSelectionImmediately: true,
+                                onSelection: nil,
+                                isRoaming: true,
+                                onVisitStarted: showMapAfterVisit
+                            )
+                        } label: {
+                            SettingsNavigationRow(
+                                title: "Mesh Roaming",
+                                value: String(localized: "Temporarily use another analyzer"),
+                                symbol: "location.circle"
                             )
                         }
                         .buttonStyle(.plain)

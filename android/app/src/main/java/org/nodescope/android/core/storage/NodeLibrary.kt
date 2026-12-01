@@ -222,6 +222,17 @@ class NodeLibrary(document: String? = null, private val clock: () -> Long = Syst
             observer.iata ?: observer.id.take(12), observer = observer)
         fun channelItem(channel: MeshChannel) = SavedItem(SavedKind.CHANNEL, channel.id, channel.name, channel.lastSender, channel = channel)
 
+        /** Other analyzers' saved items stay visible without resolving them through the active feed. */
+        fun favoritesFromOtherSources(context: Context, current: String): Map<String, List<SavedItem>> {
+            val accounts = AccountSelectionStore.shared(context)
+            val preferences = context.applicationContext.getSharedPreferences("node-library", Context.MODE_PRIVATE)
+            return (preferences.all.keys + accounts.activeHosts()).sorted().filterNot { it.equals(current, true) }
+                .mapNotNull { host ->
+                    val favorites = forAnalyzer(context, host).favorites
+                    if (favorites.isEmpty()) null else host to favorites
+                }.toMap()
+        }
+
         fun forAnalyzer(context: Context, host: String): NodeLibrary {
             val preferences = context.applicationContext.getSharedPreferences("node-library", Context.MODE_PRIVATE)
             val key = host.lowercase()
@@ -282,6 +293,8 @@ class AccountSelectionStore(
 
     private fun activeAccount(host: String) =
         active.entries.firstOrNull { normalizeHost(it.key) == normalizeHost(host) }
+
+    fun activeHosts(): Set<String> = active.keys.mapNotNull { runCatching { normalizeHost(it).lowercase() }.getOrNull() }.toSet()
 
     fun activeId(host: String): Long? = activeAccount(host)?.value
 

@@ -45,7 +45,12 @@ class AppContainer(application: Application) {
         }
     }
     /** Picks CoreScope or Beacon for the selected host; nothing goes to a source still being identified. */
-    val sourceRouter = AnalyzerSourceRouter(client, BeaconServerCatalog(beaconServers))
+    val beaconCatalog = BeaconServerCatalog(beaconServers)
+    val sourceRouter = AnalyzerSourceRouter(client, beaconCatalog)
+    val roaming by lazy {
+        val boundaries = application.assets.open("us-state-boundaries.json").bufferedReader().use { it.readText() }
+        org.nodescope.android.core.model.MeshRoaming(org.nodescope.android.core.model.RoamingBoundaries(boundaries))
+    }
     val backend: AnalyzerBackend = RoutingAnalyzerBackend(
         AnalyzerBackendFactory.createCoreScope(client, responses) { airports }, sourceRouter,
     )

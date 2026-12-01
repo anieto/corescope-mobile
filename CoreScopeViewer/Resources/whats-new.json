@@ -5,9 +5,32 @@
       "version": "1.0.0",
       "items": [
         {
-          "id": "beacon-live-ticket",
-          "title": "Beacon live feed",
-          "detail": "Connect to Beacon servers that require a WebSocket ticket.",
+          "id": "mesh-roaming",
+          "title": "Mesh Roaming",
+          "detail": "Try a community analyzer temporarily and return to your saved source anytime. Turn on travel suggestions to discover local sources when you're away from home.",
+          "icon": "meshRoaming",
+          "location": "Settings → Analyzer → Mesh Roaming",
+          "platforms": [
+            "ios",
+            "android"
+          ]
+        },
+        {
+          "id": "nodevision",
+          "title": "NodeVision",
+          "detail": "Use your camera to see which way nearby mesh nodes are, or open NodeVision from a node’s details to find that node.",
+          "icon": "nodeVision"
+        },
+        {
+          "id": "watched-node-alerts",
+          "title": "Watched-node alerts",
+          "detail": "Tap the bell on a node’s detail page to watch it. Get push alerts when the node goes quiet or is heard again if your CoreScope administrator has enabled NodeScope Push. Turn on push for this device in your CoreScope account settings.",
+          "icon": "notifications"
+        },
+        {
+          "id": "my-nodes-widgets",
+          "title": "My Nodes widgets",
+          "detail": "Add a My Nodes widget to your Home Screen and choose which nodes to keep an eye on.",
           "icon": "sparkles"
         },
         {
@@ -29,28 +52,10 @@
           "icon": "sparkles"
         },
         {
-          "id": "nodevision",
-          "title": "NodeVision",
-          "detail": "Use your camera to see which way nearby mesh nodes are, or open NodeVision from a node’s details to find that node.",
-          "icon": "nodeVision"
-        },
-        {
-          "id": "my-nodes-widgets",
-          "title": "My Nodes widgets",
-          "detail": "Add a My Nodes widget to your Home Screen and choose which nodes to keep an eye on.",
+          "id": "beacon-live-ticket",
+          "title": "Beacon live feed",
+          "detail": "Connect to Beacon servers that require a WebSocket ticket.",
           "icon": "sparkles"
-        },
-        {
-          "id": "watched-node-alerts",
-          "title": "Watched-node alerts",
-          "detail": "Tap the bell on a node’s detail page to watch it. Get push alerts when the node goes quiet or is heard again if your CoreScope administrator has enabled NodeScope Push. Turn on push for this device in your CoreScope account settings.",
-          "icon": "notifications"
-        },
-        {
-          "id": "repeater-details",
-          "title": "Reported repeater details",
-          "detail": "See community-reported status and equipment on supported CoreScope analyzers. Use reported antenna height and gain in Estimated Coverage and Link Profile.",
-          "icon": "coverage"
         },
         {
           "id": "repeater-management",
@@ -59,21 +64,27 @@
           "icon": "coverage"
         },
         {
-          "id": "channel-favorites",
-          "title": "Favorite channels",
-          "detail": "Find your favorite channels together at the top of the Channels list.",
-          "icon": "sparkles"
-        },
-        {
           "id": "analyzer-source-picker",
           "title": "Find an analyzer",
           "detail": "Browse community analyzers grouped by country, or choose Sort by nearest to find sources close to you.",
           "icon": "savedPlans"
         },
         {
+          "id": "channel-favorites",
+          "title": "Favorite channels",
+          "detail": "Find your favorite channels together at the top of the Channels list.",
+          "icon": "sparkles"
+        },
+        {
           "id": "planner-radio-defaults",
           "title": "Radio settings for your mesh",
           "detail": "New Link Profile and Estimated Coverage studies start with radio settings for your mesh. The MeshCore preset for Brazil is also available.",
+          "icon": "coverage"
+        },
+        {
+          "id": "repeater-details",
+          "title": "Reported repeater details",
+          "detail": "See community-reported status and equipment on supported CoreScope analyzers. Use reported antenna height and gain in Estimated Coverage and Link Profile.",
           "icon": "coverage"
         }
       ]

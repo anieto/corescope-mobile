@@ -1,193 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "No recorded routes" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No hay rutas registradas"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nenhuma rota registrada"
-          }
-        }
-      }
-    },
-    "Hops: %lld" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saltos: %lld"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saltos: %lld"
-          }
-        }
-      }
-    },
-    "Couldn’t load recorded routes." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudieron cargar las rutas registradas."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não foi possível carregar as rotas registradas."
-          }
-        }
-      }
-    },
-    "Beacon is busy. Try again later." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beacon está ocupado. Inténtalo de nuevo más tarde."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Beacon está ocupado. Tente novamente mais tarde."
-          }
-        }
-      }
-    },
-    "Beacon hasn’t recorded a route between these nodes." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beacon no ha registrado ninguna ruta entre estos nodos."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Beacon ainda não registrou uma rota entre esses nós."
-          }
-        }
-      }
-    },
-    "Recorded routes" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rutas registradas"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rotas registradas"
-          }
-        }
-      }
-    },
-    "Routes to…" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rutas hacia…"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rotas até…"
-          }
-        }
-      }
-    },
-    "Region outlines" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Contornos de regiones"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Contornos das regiões"
-          }
-        }
-      }
-    },
-    "%lld sources" : {
-      "comment" : "Source count announced after the country section title in the analyzer picker.",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld source"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld sources"
-                }
-              }
-            }
-          }
-        },
-        "es" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld fuente"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld fuentes"
-                }
-              }
-            }
-          }
-        },
-        "pt-BR" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld fonte"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld fontes"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "" : {
       "localizations" : {
         "es" : {
@@ -238,86 +51,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : " em %1$@ (%2$@)"
-          }
-        }
-      }
-    },
-    "Dismiss region suggestion" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cerrar sugerencia de región"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dispensar sugestão de região"
-          }
-        }
-      }
-    },
-    "More nearby nodes" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Más nodos cercanos"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mais nós próximos"
-          }
-        }
-      }
-    },
-    "More nearby nodes in other regions" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hay más nodos cercanos en otras regiones"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Há mais nós próximos em outras regiões"
-          }
-        }
-      }
-    },
-    "Region changes apply across NodeScope." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los cambios de región se aplican en todo NodeScope."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "As mudanças de região se aplicam em todo o NodeScope."
-          }
-        }
-      }
-    },
-    "Show all regions" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar todas las regiones"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar todas as regiões"
           }
         }
       }
@@ -1181,6 +914,10 @@
           }
         }
       }
+    },
+    "%lld" : {
+      "comment" : "The text to display on the marker. The argument is the index of the marker, starting at 1.",
+      "isCommentAutoGenerated" : true
     },
     "%lld %@" : {
       "comment" : "Signal quality tally, e.g. \"3 good\"",
@@ -3704,6 +3441,65 @@
         }
       }
     },
+    "%lld sources" : {
+      "comment" : "Source count announced after the country section title in the analyzer picker.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld source"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sources"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld fuente"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld fuentes"
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld fonte"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld fontes"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld studies" : {
       "localizations" : {
         "en" : {
@@ -5816,6 +5612,60 @@
         }
       }
     },
+    "Allow location access" : {
+      "comment" : "A button that opens the location settings to allow location access.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permitir acceso a la ubicación"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permitir acesso à localização"
+          }
+        }
+      }
+    },
+    "Allow location access to receive travel suggestions. You can still browse and visit sources manually." : {
+      "comment" : "A description of the location access settings for the user.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permite el acceso a la ubicación para recibir sugerencias de viaje. Puedes seguir explorando y visitando fuentes manualmente."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permita o acesso à localização para receber sugestões de viagem. Você ainda pode explorar e visitar fontes manualmente."
+          }
+        }
+      }
+    },
+    "Allowed" : {
+      "comment" : "A label that indicates that location access is allowed.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permitido"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permitido"
+          }
+        }
+      }
+    },
     "Already in your library" : {
       "localizations" : {
         "es" : {
@@ -6560,6 +6410,24 @@
         }
       }
     },
+    "Approximate location" : {
+      "comment" : "Name of the home area when the user's location is used as an approximation.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ubicación aproximada"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Localização aproximada"
+          }
+        }
+      }
+    },
     "Ask your local mesh community for their analyzer’s address." : {
       "localizations" : {
         "es" : {
@@ -7024,6 +6892,38 @@
         }
       }
     },
+    "Beacon hasn’t recorded a route between these nodes." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beacon no ha registrado ninguna ruta entre estos nodos."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Beacon ainda não registrou uma rota entre esses nós."
+          }
+        }
+      }
+    },
+    "Beacon is busy. Try again later." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beacon está ocupado. Inténtalo de nuevo más tarde."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Beacon está ocupado. Tente novamente mais tarde."
+          }
+        }
+      }
+    },
     "Beacon node history does not identify observers or peers, so observer coverage, peer interactions, availability, longest silence, and signal grade cannot be calculated reliably." : {
       "localizations" : {
         "es" : {
@@ -7352,6 +7252,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Explorar observadores"
+          }
+        }
+      }
+    },
+    "Browse sources" : {
+      "comment" : "A label for a picker item that displays a list of sources.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Explorar fuentes"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Explorar fontes"
           }
         }
       }
@@ -7770,6 +7688,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Centralizar na minha localização"
+          }
+        }
+      }
+    },
+    "Change home area" : {
+      "comment" : "The label of a button that lets the user change their home area.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar zona de origen"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alterar área de origem"
           }
         }
       }
@@ -8370,6 +8306,24 @@
         }
       }
     },
+    "Choose a home area" : {
+      "comment" : "A button that lets the user choose a home area.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir zona de origen"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolher área de origem"
+          }
+        }
+      }
+    },
     "Choose a new transmitter location" : {
       "localizations" : {
         "es" : {
@@ -8462,6 +8416,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Escolher outra fonte"
+          }
+        }
+      }
+    },
+    "Choose home area" : {
+      "comment" : "A screen that allows the user to choose a home area.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige tu zona de origen"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha sua área de origem"
           }
         }
       }
@@ -8606,6 +8578,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Escolha seu ponto de partida"
+          }
+        }
+      }
+    },
+    "Cities or regions this analyzer serves, including any statewide coverage:" : {
+      "comment" : "Label for the text field where the user can enter the cities or regions served by the analyzer.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ciudades o regiones que cubre este analizador, incluida la cobertura de estados enteros, si corresponde:"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cidades ou regiões atendidas por este analisador, incluindo estados inteiros, se houver:"
+          }
+        }
+      }
+    },
+    "City, region, country, or source" : {
+      "comment" : "A placeholder text for a search bar.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ciudad, región, país o fuente"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cidade, região, país ou fonte"
           }
         }
       }
@@ -9871,6 +9879,30 @@
         }
       }
     },
+    "Couldn't connect to %@: %@" : {
+      "comment" : "A localized error message describing a failed attempt to visit a source. The argument is the name of the source.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Couldn't connect to %1$@: %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo conectar a %1$@: %2$@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível conectar a %1$@: %2$@"
+          }
+        }
+      }
+    },
     "Couldn't connect to %@." : {
       "localizations" : {
         "es" : {
@@ -9887,6 +9919,24 @@
         }
       }
     },
+    "Couldn’t connect to %@. Try again." : {
+      "comment" : "A message that appears when the user can't connect to a source. The argument is the name of the source.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo conectar a %@. Inténtalo de nuevo."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível conectar a %@. Tente novamente."
+          }
+        }
+      }
+    },
     "Couldn't connect: %@" : {
       "localizations" : {
         "es" : {
@@ -9899,6 +9949,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível conectar: %@"
+          }
+        }
+      }
+    },
+    "Couldn’t establish an approximate home area. You can choose a home area instead." : {
+      "comment" : "A message displayed when the app can't determine the user's home location.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo determinar tu zona de origen aproximada. Puedes elegirla manualmente."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível determinar sua área de origem aproximada. Você pode escolhê-la manualmente."
           }
         }
       }
@@ -9979,6 +10047,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível carregar os nós"
+          }
+        }
+      }
+    },
+    "Couldn’t load recorded routes." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron cargar las rutas registradas."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível carregar as rotas registradas."
           }
         }
       }
@@ -10949,6 +11033,40 @@
         }
       }
     },
+    "Dismiss" : {
+      "comment" : "A button that dismisses a travel suggestion.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descartar"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispensar"
+          }
+        }
+      }
+    },
+    "Dismiss region suggestion" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar sugerencia de región"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispensar sugestão de região"
+          }
+        }
+      }
+    },
     "Display" : {
       "localizations" : {
         "es" : {
@@ -11031,6 +11149,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Você tem permissão do proprietário ou operador para que esta fonte seja listada e usada no NodeScope?"
+          }
+        }
+      }
+    },
+    "Does this analyzer share or import another analyzer’s feed? If so, which sources and areas?" : {
+      "comment" : "Question asking if the analyzer shares or imports data from another source.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Este analizador comparte o importa el feed de otro analizador? Si es así, ¿de qué fuentes y zonas?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este analisador compartilha ou importa o feed de outro analisador? Se sim, de quais fontes e áreas?"
           }
         }
       }
@@ -12039,6 +12175,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Explorar nós"
+          }
+        }
+      }
+    },
+    "Explore the mesh in %@" : {
+      "comment" : "A call-to-action button that lets the user explore the mesh in a nearby area. The argument is the name of the area.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Explora la malla en %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Explore a malha em %@"
           }
         }
       }
@@ -13987,6 +14141,24 @@
         }
       }
     },
+    "Home area" : {
+      "comment" : "A label for the user's home area.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zona de origen"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Área de origem"
+          }
+        }
+      }
+    },
     "Home city or area:" : {
       "localizations" : {
         "es" : {
@@ -14085,6 +14257,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Saltos"
+          }
+        }
+      }
+    },
+    "Hops: %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saltos: %lld"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saltos: %lld"
           }
         }
       }
@@ -16242,6 +16430,24 @@
         }
       }
     },
+    "Location access" : {
+      "comment" : "A label for the location access setting.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acceso a la ubicación"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acesso à localização"
+          }
+        }
+      }
+    },
     "Location access is denied. Use a manual reference instead." : {
       "localizations" : {
         "es" : {
@@ -16292,6 +16498,42 @@
         }
       }
     },
+    "Location access is restricted. You can still browse and visit sources manually." : {
+      "comment" : "A message displayed when location access is restricted.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El acceso a la ubicación está restringido. Puedes seguir explorando y visitando fuentes manualmente."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O acesso à localização está restrito. Você ainda pode explorar e visitar fontes manualmente."
+          }
+        }
+      }
+    },
+    "Location access is unavailable." : {
+      "comment" : "A description of the location access status when it's unavailable.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El acceso a la ubicación no está disponible."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O acesso à localização não está disponível."
+          }
+        }
+      }
+    },
     "Location added to this draft. Check the pin on the map, especially when using approximate location." : {
       "localizations" : {
         "es" : {
@@ -16337,6 +16579,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A localização é opcional. Ela permite centralizar o mapa na sua posição e ordenar as fontes de analisadores por distância."
+          }
+        }
+      }
+    },
+    "Location is unavailable. You can still search or browse by country." : {
+      "comment" : "A message displayed when the user's location is unavailable.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ubicación no está disponible. Puedes seguir buscando fuentes o explorarlas por país."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A localização não está disponível. Você ainda pode buscar fontes ou explorá-las por país."
           }
         }
       }
@@ -17127,6 +17387,24 @@
         }
       }
     },
+    "Mesh Roaming" : {
+      "comment" : "The title of an alert that appears when the user tries to visit a source that's not in the same network.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mesh Roaming"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mesh Roaming"
+          }
+        }
+      }
+    },
     "MeshCore" : {
       "localizations" : {
         "es" : {
@@ -17507,6 +17785,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mais no Glossário"
+          }
+        }
+      }
+    },
+    "More nearby nodes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más nodos cercanos"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais nós próximos"
+          }
+        }
+      }
+    },
+    "More nearby nodes in other regions" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hay más nodos cercanos en otras regiones"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Há mais nós próximos em outras regiões"
           }
         }
       }
@@ -18606,22 +18916,6 @@
         }
       }
     },
-    "No mapped hops" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No hay saltos con ubicación"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nenhum salto com localização"
-          }
-        }
-      }
-    },
     "No mappable route was recorded for this packet." : {
       "localizations" : {
         "es" : {
@@ -18638,6 +18932,22 @@
         }
       }
     },
+    "No mapped hops" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay saltos con ubicación"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum salto com localização"
+          }
+        }
+      }
+    },
     "No matching channels" : {
       "localizations" : {
         "es" : {
@@ -18650,6 +18960,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nenhum canal correspondente"
+          }
+        }
+      }
+    },
+    "No matching home areas" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontraron zonas de origen"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhuma área de origem encontrada"
           }
         }
       }
@@ -19004,6 +19330,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nenhum tráfego recente"
+          }
+        }
+      }
+    },
+    "No recorded routes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay rutas registradas"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhuma rota registrada"
           }
         }
       }
@@ -19598,6 +19940,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Planos salvos do NodeScope %@"
+          }
+        }
+      }
+    },
+    "NodeScope uses your location while the app is open and the home area you set to tell when you’re traveling. When you’re away, it can suggest a local analyzer to try temporarily. Your home area stays on this device, and NodeScope keeps your saved source, region, and filters ready for when you switch back." : {
+      "comment" : "A description of the home area and location settings.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NodeScope usa tu ubicación mientras la app está abierta y la zona de origen que elegiste para saber cuándo estás de viaje. Cuando estés fuera, puede sugerirte un analizador local para que lo pruebes temporalmente. Tu zona de origen se guarda en este dispositivo y NodeScope conserva tu fuente, región y filtros para cuando regreses a tu fuente habitual."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O NodeScope usa sua localização enquanto o app está aberto e a área de origem que você definiu para identificar quando você está viajando. Quando você estiver fora de casa, ele pode sugerir um analisador local para experimentar temporariamente. Sua área de origem fica neste dispositivo, e o NodeScope mantém sua fonte, região e filtros salvos para quando você voltar à sua fonte habitual."
           }
         }
       }
@@ -20901,6 +21261,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir no NodeVision"
+          }
+        }
+      }
+    },
+    "Open location settings" : {
+      "comment" : "A button that opens the location settings on the device.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir ajustes de ubicación"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir ajustes de localização"
           }
         }
       }
@@ -23040,22 +23418,6 @@
         }
       }
     },
-    "Received via" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recibido a través de"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recebido via"
-          }
-        }
-      }
-    },
     "Received" : {
       "localizations" : {
         "es" : {
@@ -23068,6 +23430,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recebido"
+          }
+        }
+      }
+    },
+    "Received via" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recibido a través de"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recebido via"
           }
         }
       }
@@ -23302,6 +23680,22 @@
         }
       }
     },
+    "Recorded routes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rutas registradas"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rotas registradas"
+          }
+        }
+      }
+    },
     "Red · Below 0 dB: predicted below threshold" : {
       "localizations" : {
         "es" : {
@@ -23478,6 +23872,22 @@
         }
       }
     },
+    "Region changes apply across NodeScope." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los cambios de región se aplican en todo NodeScope."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As mudanças de região se aplicam em todo o NodeScope."
+          }
+        }
+      }
+    },
     "Region code(s), if you use any (e.g. LFT):" : {
       "localizations" : {
         "es" : {
@@ -23538,6 +23948,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Grupos de regiões"
+          }
+        }
+      }
+    },
+    "Region outlines" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contornos de regiones"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contornos das regiões"
           }
         }
       }
@@ -24781,6 +25207,22 @@
         }
       }
     },
+    "Return to %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voltar para %@"
+          }
+        }
+      }
+    },
     "Returns to live traffic" : {
       "localizations" : {
         "es" : {
@@ -25171,6 +25613,22 @@
         }
       }
     },
+    "Routes to…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rutas hacia…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rotas até…"
+          }
+        }
+      }
+    },
     "RSSI" : {
       "localizations" : {
         "es" : {
@@ -25538,6 +25996,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Salve os estudos abertos antes de trocar de analisador."
+          }
+        }
+      }
+    },
+    "Save your studies before switching analyzers." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guarda tus estudios antes de cambiar de analizador."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salve seus estudos antes de trocar de analisador."
           }
         }
       }
@@ -26567,6 +27041,24 @@
         }
       }
     },
+    "Set a home area so NodeScope can tell when you’re traveling." : {
+      "comment" : "A description of the home area section of the analyzer source picker.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Define tu zona de origen para que NodeScope pueda saber cuándo estás de viaje."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Defina sua área de origem para que o NodeScope saiba quando você está viajando."
+          }
+        }
+      }
+    },
     "Set a location in the node’s settings if you’re comfortable sharing it." : {
       "localizations" : {
         "es" : {
@@ -26913,6 +27405,22 @@
         }
       }
     },
+    "Show all (%lld)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver todas (%lld)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver todas (%lld)"
+          }
+        }
+      }
+    },
     "Show All (%lld)" : {
       "localizations" : {
         "es" : {
@@ -26947,22 +27455,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mostrar todos os %1$lld %2$@"
-          }
-        }
-      }
-    },
-    "Show all (%lld)" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ver todas (%lld)"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ver todas (%lld)"
           }
         }
       }
@@ -27103,6 +27595,22 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Show all regions" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar todas las regiones"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar todas as regiões"
           }
         }
       }
@@ -28589,6 +29097,24 @@
         }
       }
     },
+    "Suggest sources when traveling" : {
+      "comment" : "A toggle that allows the user to suggest sources based on their location.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sugerir fuentes durante los viajes"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sugerir fontes durante viagens"
+          }
+        }
+      }
+    },
     "Summary" : {
       "localizations" : {
         "es" : {
@@ -28930,6 +29456,24 @@
         }
       }
     },
+    "Tap a source to try it temporarily. You can switch back to your saved analyzer anytime." : {
+      "comment" : "A description of the browse option in the analyzer source picker.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca una fuente para probarla temporalmente. Puedes volver a tu analizador guardado en cualquier momento."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toque em uma fonte para experimentá-la temporariamente. Você pode voltar ao seu analisador salvo quando quiser."
+          }
+        }
+      }
+    },
     "Tap for color bands" : {
       "localizations" : {
         "es" : {
@@ -29078,6 +29622,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dados técnicos"
+          }
+        }
+      }
+    },
+    "Temporarily use another analyzer" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa otro analizador temporalmente"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use outro analisador temporariamente"
           }
         }
       }
@@ -30656,6 +31216,24 @@
         }
       }
     },
+    "This list comes from the community analyzer directory. If your town isn’t listed, go back and choose Use my approximate location." : {
+      "comment" : "A description of the source list that appears when the user is searching for a home area.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta lista proviene del directorio de analizadores comunitarios. Si tu localidad no aparece, vuelve atrás y elige Usar mi ubicación aproximada."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta lista vem do diretório de analisadores da comunidade. Se sua cidade não aparecer, volte e escolha Usar minha localização aproximada."
+          }
+        }
+      }
+    },
     "This list shows the nearest 200 located nodes available in the current catalog. Predictions use your receiver assumptions, not reported node equipment. It is not a complete inventory of nearby radios." : {
       "localizations" : {
         "es" : {
@@ -31488,6 +32066,42 @@
         }
       }
     },
+    "Travel suggestions" : {
+      "comment" : "A label for the travel suggestions section in the analyzer source picker.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sugerencias de viaje"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sugestões de viagem"
+          }
+        }
+      }
+    },
+    "Try %@" : {
+      "comment" : "A button that lets the user try a source. The argument is the name of the source.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probar %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Experimentar %@"
+          }
+        }
+      }
+    },
     "Try again" : {
       "localizations" : {
         "es" : {
@@ -31520,6 +32134,24 @@
         }
       }
     },
+    "Try another analyzer" : {
+      "comment" : "A heading for the section that lets the user try a different analyzer.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prueba otro analizador"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Experimente outro analisador"
+          }
+        }
+      }
+    },
     "Try another region or pull to refresh the network." : {
       "localizations" : {
         "es" : {
@@ -31532,6 +32164,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tente outra região ou puxe para baixo para atualizar a rede."
+          }
+        }
+      }
+    },
+    "Try another community’s analyzer anytime, or get optional suggestions when you travel. Find it in Settings → Analyzer." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prueba el analizador de otra comunidad cuando quieras o activa las sugerencias de viaje. Encontrarás Mesh Roaming en Ajustes → Analizador."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Experimente o analisador de outra comunidade quando quiser ou ative as sugestões de viagem. Encontre o Mesh Roaming em Ajustes → Analisador."
+          }
+        }
+      }
+    },
+    "Try temporarily" : {
+      "comment" : "A button that temporarily connects to a source.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probar temporalmente"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Experimentar temporariamente"
           }
         }
       }
@@ -32140,6 +32806,24 @@
         }
       }
     },
+    "Unsaved work couldn't be kept. Save your studies before switching analyzers." : {
+      "comment" : "A message displayed when the user tries to switch analyzers while there are unsaved changes.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo conservar el trabajo sin guardar. Guarda tus estudios antes de cambiar de analizador."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível manter o trabalho não salvo. Salve seus estudos antes de trocar de analisador."
+          }
+        }
+      }
+    },
     "Unspecified" : {
       "localizations" : {
         "es" : {
@@ -32579,6 +33263,24 @@
         }
       }
     },
+    "Use my approximate location" : {
+      "comment" : "A button that lets the user choose a home area based on their current location.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar mi ubicación aproximada"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar minha localização aproximada"
+          }
+        }
+      }
+    },
     "Use My Location" : {
       "localizations" : {
         "es" : {
@@ -32913,6 +33615,24 @@
         }
       }
     },
+    "View local sources" : {
+      "comment" : "A button that displays a list of local sources.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver fuentes locales"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver fontes locais"
+          }
+        }
+      }
+    },
     "View node details" : {
       "localizations" : {
         "es" : {
@@ -32959,6 +33679,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ver guia de configuração de push"
+          }
+        }
+      }
+    },
+    "Visiting %@" : {
+      "comment" : "A view that displays the name of the user's home and a button that lets them return to it.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De visita en %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visitando %@"
           }
         }
       }

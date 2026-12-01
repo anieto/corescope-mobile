@@ -3,7 +3,15 @@ import UIKit
 
 struct RootTabView: View {
     @Environment(PacketReplayStore.self) private var packetReplayStore
+    @Environment(MeshRoamingTravel.self) private var roamingTravel
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var travelLocationManager = MapLocationManager()
+    @State private var travelRequest: AnalyzerSource?
+    @State private var travelConnectionError: String?
+    @State private var meshViewport: CGRect?
     @Environment(AnalyzerSettings.self) private var settings
+    @Environment(AnalyzerSourceRegistry.self) private var sourceRegistry
+    @State private var showsRoamingDraftError = false
     @Environment(RegionFilterStore.self) private var regionFilter
     @Environment(AppNavigationStore.self) private var appNavigationStore
     @State private var whatsNew: PendingWhatsNew?
@@ -52,7 +60,47 @@ struct RootTabView: View {
         uniqueKeysWithValues: Tab.allCases.map { ($0, UUID()) }
     )
 
+    private var showsRoamingBar: Bool {
+        settings.visitingHost != nil || roamingTravel.suggestion != nil
+    }
+
     var body: some View {
+        VStack(spacing: 0) {
+            if settings.visitingHost == nil, let suggestion = roamingTravel.suggestion {
+                travelBanner(suggestion)
+            }
+            if horizontalSizeClass != .regular, let visitingHost = settings.visitingHost {
+                roamingStatus(visitingHost: visitingHost)
+            }
+            tabs
+            if horizontalSizeClass == .regular, let visitingHost = settings.visitingHost {
+                roamingStatus(visitingHost: visitingHost)
+            }
+        }
+        .environment(\.meshViewport, showsRoamingBar ? meshViewport : nil)
+        .background {
+            NodeScopeBackground()
+            if showsRoamingBar {
+                Color.clear
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                        meshViewport = $0
+                    }
+                    .ignoresSafeArea()
+            }
+        }
+        .onAppear { checkTravelLocation() }
+        .onChange(of: scenePhase) { checkTravelLocation() }
+        .onChange(of: roamingTravel.isEnabled) { checkTravelLocation() }
+        .onChange(of: roamingTravel.homeArea) { checkTravelLocation() }
+        .onChange(of: sourceRegistry.sources) { checkTravelLocation() }
+        .onDisappear { travelLocationManager.cancelRequest() }
+        .task(id: travelRequest) {
+            guard let travelRequest else { return }
+            await startSuggestedVisit(to: travelRequest)
+        }
+    }
+
+    private var tabs: some View {
         TabView(selection: tabSelection) {
             SwiftUI.Tab("Map", systemImage: "map", value: Tab.map) {
                 MapPacketWorkspaceScreen(
@@ -80,8 +128,12 @@ struct RootTabView: View {
             }
 
             SwiftUI.Tab("Settings", systemImage: "slider.horizontal.3", value: Tab.settings) {
-                SettingsScreen(resetID: resetIDs[.settings] ?? UUID())
-                    .id(resetIDs[.settings])
+                SettingsScreen(resetID: resetIDs[.settings] ?? UUID()) {
+                    // Source resolution can recreate the tab view before onChange runs.
+                    lastSelectedTabRawValue = Tab.map.rawValue
+                    selectedTab = .map
+                }
+                .id(resetIDs[.settings])
             }
 
             if let kind = contextAction.kind {
@@ -92,10 +144,12 @@ struct RootTabView: View {
                 }
             }
         }
-        .environment(contextAction)
-        .background {
-            NodeScopeBackground()
+        .alert("Unsaved work couldn't be kept", isPresented: $showsRoamingDraftError) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Save your studies before switching analyzers.")
         }
+        .environment(contextAction)
         .tabViewStyle(.tabBarOnly)
         // ⌘1–⌘5 switch tabs with a hardware keyboard (iPad, and the Mac's "Designed for iPad" app).
         .background {
@@ -181,6 +235,111 @@ struct RootTabView: View {
             guard selectedTab != .channels else { return }
             await ChannelsViewModel.preload(settings: settings, region: regionFilter.selectedRegion)
         }
+    }
+
+    private func checkTravelLocation() {
+        travelLocationManager.cancelRequest()
+        guard scenePhase == .active, roamingTravel.isEnabled, roamingTravel.homeArea != nil else { return }
+        travelLocationManager.requestLocationFix(allowsAuthorizationPrompt: false) { fix in
+            guard scenePhase == .active else { return }
+            roamingTravel.evaluate(fix, homeHost: settings.homeHost, sources: sourceRegistry.sources,
+                                   canSuggest: settings.visitingHost == nil)
+        } failure: {
+            roamingTravel.dismissSuggestion()
+        }
+    }
+
+    private func travelBanner(_ suggestion: MeshRoamingTravel.Suggestion) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Explore the mesh in \(suggestion.area.name)")
+                .font(.monaspace(.subheadline).weight(.semibold))
+            if let travelConnectionError {
+                Text(travelConnectionError).font(.caption).foregroundStyle(.secondary)
+            }
+            if travelRequest != nil {
+                ProgressView("Checking analyzer…").font(.caption)
+            } else {
+                HStack {
+                    if suggestion.sources.count == 1, let source = suggestion.sources.first {
+                        Button("Try \(source.name)") { travelRequest = source }
+                    } else {
+                        Menu("View local sources") {
+                            ForEach(suggestion.sources) { source in
+                                Button(source.name) { travelRequest = source }
+                            }
+                        }
+                    }
+                    Spacer()
+                    Button("Dismiss") {
+                        travelConnectionError = nil
+                        roamingTravel.dismissSuggestion()
+                    }
+                    .foregroundStyle(.secondary)
+                }
+                .font(.subheadline)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            MeshBackground(subdued: selectedTab != .settings)
+                .ignoresSafeArea(edges: .top)
+        }
+    }
+
+    private func startSuggestedVisit(to source: AnalyzerSource) async {
+        let resolutionID = settings.sourceResolutionID
+        travelConnectionError = nil
+        defer { travelRequest = nil }
+        do {
+            try await settings.checkVisitingSource(source)
+            guard !Task.isCancelled, settings.sourceResolutionID == resolutionID,
+                  let suggestion = roamingTravel.suggestion,
+                  suggestion.sources.contains(where: { $0.id == source.id }) else { return }
+            guard StudyDraftRegistry.shared.flushAll().isEmpty else {
+                showsRoamingDraftError = true
+                return
+            }
+            roamingTravel.didBeginVisit()
+            settings.beginVisit(to: source.host, mapArea: suggestion.area)
+        } catch {
+            guard !Task.isCancelled else { return }
+            travelConnectionError = String(localized: "Couldn’t connect to \(source.name). Try again.")
+        }
+    }
+
+    private func roamingStatus(visitingHost: String) -> some View {
+        let visitingName = sourceRegistry.displayName(forHost: visitingHost)
+        let homeName = sourceRegistry.displayName(forHost: settings.homeHost)
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 16) {
+                Text("Visiting \(visitingName)").font(.subheadline)
+                returnToHomeButton(name: homeName)
+            }
+            VStack(spacing: 4) {
+                Text("Visiting \(visitingName)").font(.subheadline)
+                returnToHomeButton(name: homeName)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity)
+        .background {
+            MeshBackground(subdued: selectedTab != .settings)
+                .ignoresSafeArea(edges: horizontalSizeClass == .regular ? .bottom : .top)
+        }
+    }
+
+    private func returnToHomeButton(name: String) -> some View {
+        Button("Return to \(name)") {
+            guard StudyDraftRegistry.shared.flushAll().isEmpty else {
+                showsRoamingDraftError = true
+                return
+            }
+            settings.returnToHomeSource()
+        }
+        .font(.subheadline.weight(.semibold))
     }
 
     /// A regular iPad, where the Map tab is a split view; the Duo and iPhone lay it out otherwise.

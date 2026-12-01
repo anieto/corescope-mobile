@@ -19,9 +19,9 @@ struct ObserversListScreen: View {
     @State private var isFiltersPresented = false
     @State private var visibleObservers: [MeshObserver] = []
     @State private var availableModels: [String] = []
-    @State private var activityFilter = ObserverActivityFilter.all
-    @State private var selectedModel: String?
-    @State private var sortOption = ObserverSortOption.recent
+    @AnalyzerPreference("observers.activityFilter") private var activityFilter = ObserverActivityFilter.all
+    @AnalyzerPreference("observers.selectedModel") private var selectedModel: String? = nil
+    @AnalyzerPreference("observers.sortOption") private var sortOption = ObserverSortOption.recent
     @State private var lastHandledNavigationRequestID: UUID?
 
     var body: some View {
@@ -319,7 +319,7 @@ struct ObserversListScreen: View {
     }
 }
 
-private enum ObserverActivityFilter: String, CaseIterable, Identifiable {
+private enum ObserverActivityFilter: String, Codable, CaseIterable, Identifiable {
     case all
     case recent
 
@@ -332,7 +332,7 @@ private enum ObserverActivityFilter: String, CaseIterable, Identifiable {
     }
 }
 
-private enum ObserverSortOption: String, CaseIterable, Identifiable {
+private enum ObserverSortOption: String, Codable, CaseIterable, Identifiable {
     case recent
     case hourlyPackets
     case totalPackets

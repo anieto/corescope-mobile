@@ -23,10 +23,13 @@ keys to the analyzer.
 
 ## Location
 
-Location access is optional and requested only when the user asks NodeScope to
-center the map on their current position. The location is used on-device for that
-map action. NodeScope does not retain it after use or transmit it to the selected
-analyzer.
+Location access is optional. NodeScope uses it on-device when you ask to center
+the map, sort analyzers by distance, or use location-based tools. If you enable
+Mesh Roaming travel suggestions, NodeScope checks your location while the app
+is open to find eligible community sources. It stores your approximate home
+area and the directory area where it last showed a suggestion on your device
+so the prompt does not repeat during that stay. NodeScope does not send those
+locations to the analyzer or to the developer.
 
 ## Information stored on the device
 

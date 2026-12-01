@@ -171,6 +171,97 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
             } finally { savingState.value = false }
         }
     }
+    private val roamingErrorState = MutableStateFlow<UiText?>(null)
+    val roamingError = roamingErrorState.asStateFlow()
+    private val roamingSuggestionState = MutableStateFlow<RoamingSuggestion?>(null)
+    val roamingSuggestion = roamingSuggestionState.asStateFlow()
+
+    fun roamingHomeOptions(sources: List<AnalyzerSource>) = container.roaming.homeOptions(sources)
+    fun setTravelEnabled(enabled: Boolean) {
+        if (!enabled) dismissTravelSuggestion()
+        persist { container.preferences.updateRoamingTravel { it.copy(enabled = enabled) } }
+    }
+    fun setRoamingHome(area: RoamingArea) {
+        dismissTravelSuggestion()
+        persist { container.preferences.updateRoamingTravel { it.copy(home = area, stay = null) } }
+    }
+    fun setApproximateRoamingHome(fix: RoamingFix, label: String): Boolean {
+        val area = container.roaming.approximateHome(fix, label) ?: return false
+        setRoamingHome(area)
+        return true
+    }
+    fun dismissTravelSuggestion() {
+        roamingSuggestionState.value = null
+        roamingErrorState.value = null
+    }
+
+    suspend fun evaluateTravelLocation(fix: RoamingFix) {
+        val current = container.preferences.values.first()
+        val shown = roamingSuggestionState.value?.takeIf { suggestion ->
+            current.roamingTravel.enabled && current.visitingHost == null &&
+                fix.accuracy in 0.0..25_000.0 && container.roaming.contains(suggestion.area, fix)
+        }
+        var next: RoamingSuggestion? = null
+        container.preferences.updateRoamingTravel { travel ->
+            val result = container.roaming.evaluate(travel, fix, current.homeHost, sources.value,
+                visiting = current.visitingHost != null, showingSuggestion = shown != null, now = System.currentTimeMillis())
+            next = result.suggestion ?: shown?.takeIf { result.travel.stay?.area?.id == it.area.id }
+            result.travel
+        }
+        roamingSuggestionState.value = next
+    }
+
+    fun tryRoamingSource(source: AnalyzerSource, manual: Boolean) {
+        if (savingState.value) return
+        savingState.value = true
+        roamingErrorState.value = null
+        viewModelScope.launch {
+            try {
+                val current = container.preferences.values.first()
+                val host = normalizeHost(source.host)
+                if (host.equals(current.host, true) || host.equals(current.homeHost, true)) return@launch
+                val mapArea = if (manual) null else {
+                    roamingSuggestionState.value?.takeIf { suggestion ->
+                        suggestion.sources.any { it.id == source.id }
+                    }?.area ?: return@launch
+                }
+                val probe = AnalyzerSourceSession()
+                try {
+                    if (source.backendType == AnalyzerSourceType.BEACON) {
+                        val client = BeaconApiClient("https://$host", probe, container.client)
+                        val info = container.beaconCatalog.resolve(client, refreshKnown = true)
+                        BeaconBackend(client, info).packetPage(host, 1, null)
+                    } else {
+                        coreScopePacketPage(BodySource { container.client.read(it) }, endpoint(host, "api", "packets"), 1, null)
+                    }
+                } finally {
+                    probe.invalidate()
+                }
+                if (container.preferences.values.first().host != current.host) return@launch
+                if (!manual && roamingSuggestionState.value?.area?.id != mapArea?.id) return@launch
+                if (org.nodescope.android.feature.candidatesites.StudyDraftRegistry.flushAll().isNotEmpty()) {
+                    roamingErrorState.value = UiText.Resource(R.string.roaming_save_studies)
+                    return@launch
+                }
+                container.preferences.beginVisit(host, mapArea, openMap = manual)
+                dismissTravelSuggestion()
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                roamingErrorState.value = e.analyzerErrorText(R.string.roaming_visit_failed)
+            } finally {
+                savingState.value = false
+            }
+        }
+    }
+
+    fun returnFromRoaming() = persist {
+        if (org.nodescope.android.feature.candidatesites.StudyDraftRegistry.flushAll().isNotEmpty()) {
+            roamingErrorState.value = UiText.Resource(R.string.roaming_save_studies)
+        } else {
+            container.preferences.returnHome()
+            dismissTravelSuggestion()
+        }
+    }
+
     fun setAppearance(mode: Appearance) = persist { container.preferences.setAppearance(mode) }
     fun setBackgroundTexture(enabled: Boolean) = persist { container.preferences.setBackgroundTexture(enabled) }
     fun setDistanceUnit(unit: org.nodescope.android.core.storage.DistanceUnit) = persist { container.preferences.setDistanceUnit(unit) }

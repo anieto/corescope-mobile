@@ -2,6 +2,11 @@
   "version": 1,
   "language": "es",
   "items": {
+    "mesh-roaming": {
+      "title": "Mesh Roaming",
+      "detail": "Prueba temporalmente un analizador comunitario y vuelve a tu fuente guardada cuando quieras. Activa las sugerencias de viaje para descubrir fuentes locales cuando estés fuera de casa.",
+      "location": "Ajustes → Analizador → Mesh Roaming"
+    },
     "beacon-live-ticket": {
       "title": "Feed en vivo de Beacon",
       "detail": "Conéctate a servidores Beacon que requieren un ticket de WebSocket."

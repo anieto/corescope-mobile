@@ -10,6 +10,7 @@ struct NodeScopeApp: App {
     @State private var settings: AnalyzerSettings
     @State private var liveFeed: LiveFeedService
     @State private var regionFilter = RegionFilterStore()
+    @State private var roamingTravel = MeshRoamingTravel()
     @State private var observerRegionLookup = ObserverRegionLookup()
     @State private var packetReplayStore = PacketReplayStore()
     @State private var liveTrafficPause = LiveTrafficPause()
@@ -47,6 +48,10 @@ struct NodeScopeApp: App {
                         VStack(spacing: 16) {
                             ContentUnavailableView("Couldn't identify this server", systemImage: "network.slash", description: Text(error))
                             Button("Retry") { settings.requestSourceResolution() }
+                            if settings.visitingHost != nil {
+                                let homeName = analyzerSourceRegistry.displayName(forHost: settings.homeHost)
+                                Button("Return to \(homeName)") { settings.returnToHomeSource() }
+                            }
                             Button("Choose Another Source") { hasCompletedOnboarding = false }
                         }
                         .padding()
@@ -68,6 +73,7 @@ struct NodeScopeApp: App {
             .environment(settings)
             .environment(liveFeed)
             .environment(regionFilter)
+            .environment(roamingTravel)
             .environment(observerRegionLookup)
             .environment(packetReplayStore)
             .environment(liveTrafficPause)
@@ -173,8 +179,8 @@ struct NodeScopeApp: App {
             }
             .task(id: "\(hasCompletedOnboarding)|\(settings.sourceIsReady)|\(settings.sourceSession.id)") {
                 guard hasCompletedOnboarding, settings.sourceIsReady else { return }
-                liveFeed.connect()
                 regionFilter.configure(settings: settings)
+                liveFeed.connect()
                 observerRegionLookup.configure(settings: settings)
                 async let regions: Void = regionFilter.loadRegions()
                 async let picks: Void = regionFilter.loadQuickPicks()

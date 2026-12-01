@@ -479,6 +479,29 @@ struct CoreScopeBackendTests {
         #expect(!duplicateCatchUp)
     }
 
+    @MainActor
+    @Test func roamingConnectionFailureLeavesActiveSourceUntouched() async throws {
+        let suite = "MeshRoamingConnectionTests.\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = AnalyzerSettings(defaults: defaults)
+        let activeSession = settings.sourceSession
+        let destination = AnalyzerSource(
+            id: "test", name: "Fixture", host: "backend.invalid", subtitle: "",
+            isDefault: false, mapCenter: nil, mapRadiusKm: nil, icon: nil, type: .coreScope
+        )
+        let session = Self.session(target: "/api/packets?limit=1", status: 401)
+        defer { session.invalidateAndCancel() }
+
+        await #expect(throws: APIError.self) {
+            try await settings.checkVisitingSource(destination, session: session)
+        }
+        #expect(settings.host == AnalyzerSettings.defaultHost)
+        #expect(settings.visitingHost == nil)
+        #expect(settings.sourceSession.id == activeSession.id)
+        #expect(activeSession.isCurrent)
+    }
+
     private static func session(target: String, status: Int = 200, body: String = "{}") -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [BackendFixtureProtocol.self]
@@ -488,6 +511,78 @@ struct CoreScopeBackendTests {
             "X-Fixture-Body": body
         ]
         return URLSession(configuration: configuration)
+    }
+}
+
+@MainActor
+struct MeshRoamingStateTests {
+    @Test func visitingMapUsesTheMatchedDestinationAndClearsItOnReturn() throws {
+        let suite = "RoamingMapViewport.\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let registryJSON = #"""
+        {"version":2,"sources":[
+          {"id":"visiting","host":"visiting.example","name":"Visiting","subtitle":"","isDefault":false,
+           "location":[41.88,-87.63],"mapCenter":[40,-90],"mapRadiusKm":250}
+        ]}
+        """#
+        defaults.set(Data(registryJSON.utf8), forKey: "cachedAnalyzerSourceRegistryTypedV2")
+        let registry = AnalyzerSourceRegistry(defaults: defaults)
+        let settings = AnalyzerSettings(defaults: defaults)
+        let matchedArea = try #require(RoamingArea(
+            id: "US:chicago", name: "Chicagoland", center: [41.88, -87.63], radiusMeters: 30_000
+        ))
+
+        settings.beginVisit(to: "visiting.example", mapArea: matchedArea)
+        let restarted = AnalyzerSettings(defaults: defaults)
+        let suggestedViewport = try #require(RegionCameraFraming.roamingViewport(settings: restarted, registry: registry))
+        #expect(suggestedViewport.center.latitude == 41.88)
+        #expect(suggestedViewport.center.longitude == -87.63)
+        #expect(suggestedViewport.radiusKm == 30)
+
+        restarted.returnToHomeSource()
+        #expect(restarted.visitingMapArea == nil)
+        #expect(RegionCameraFraming.roamingViewport(settings: restarted, registry: registry) == nil)
+        restarted.beginVisit(to: "visiting.example")
+        let manualViewport = try #require(RegionCameraFraming.roamingViewport(settings: restarted, registry: registry))
+        #expect(manualViewport.center.latitude == 40)
+        #expect(manualViewport.radiusKm == 250)
+    }
+
+    @Test func restoresHomeHostAndRegionAfterMultipleVisitsAndRelaunch() throws {
+        let suite = "MeshRoamingStateTests.\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set("home.example", forKey: "analyzerHost")
+        defaults.set("AUS", forKey: "selectedRegion")
+
+        let settings = AnalyzerSettings(defaults: defaults)
+        let regions = RegionFilterStore(defaults: defaults)
+        regions.configure(settings: settings)
+        let homeSession = settings.sourceSession
+
+        settings.beginVisit(to: "first.example")
+        regions.configure(settings: settings)
+        #expect(!homeSession.isCurrent)
+        #expect(regions.selectedRegion == nil)
+        regions.selectedRegion = "ELP"
+
+        settings.beginVisit(to: "second.example")
+        regions.configure(settings: settings)
+        regions.selectedRegion = "HOU"
+
+        let restarted = AnalyzerSettings(defaults: defaults)
+        let restartedRegions = RegionFilterStore(defaults: defaults)
+        restartedRegions.configure(settings: restarted)
+        #expect(restarted.host == "second.example")
+        #expect(restarted.savedHost == "home.example")
+        #expect(restartedRegions.selectedRegion == "HOU")
+
+        restarted.returnToHomeSource()
+        restartedRegions.configure(settings: restarted)
+        #expect(restarted.host == "home.example")
+        #expect(restarted.visitingHost == nil)
+        #expect(restartedRegions.selectedRegion == "AUS")
     }
 }
 

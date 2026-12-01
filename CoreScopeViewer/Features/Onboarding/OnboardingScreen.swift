@@ -194,6 +194,11 @@ struct OnboardingScreen: View {
                     title: String(localized: "Focus your view"),
                     detail: String(localized: "Choose a region on the map to narrow traffic and center the view.")
                 )
+                OnboardingFeatureRow(
+                    icon: "location.circle",
+                    title: String(localized: "Mesh Roaming"),
+                    detail: String(localized: "Try another community’s analyzer anytime, or get optional suggestions when you travel. Find it in Settings → Analyzer.")
+                )
             }
             .padding(18)
             .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -263,7 +268,7 @@ private struct OnboardingFeatureRow: View {
                 .padding(.top, 2)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.monaspace(.subheadline).weight(.semibold))
                     .foregroundStyle(Color.primary)
                 Text(detail)
                     .font(.caption)

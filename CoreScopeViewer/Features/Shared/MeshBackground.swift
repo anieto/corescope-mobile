@@ -1,5 +1,16 @@
 import SwiftUI
 
+private struct MeshViewportKey: EnvironmentKey {
+    static let defaultValue: CGRect? = nil
+}
+
+extension EnvironmentValues {
+    var meshViewport: CGRect? {
+        get { self[MeshViewportKey.self] }
+        set { self[MeshViewportKey.self] = newValue }
+    }
+}
+
 extension View {
     /// Applies the quiet mesh to a page while preserving solid list rows and cards.
     func meshPageBackground() -> some View {
@@ -18,6 +29,7 @@ struct MeshBackground: View {
     var textureEnabled: Bool?
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.meshViewport) private var viewport
     @AppStorage(AppearanceSettings.backgroundTextureDefaultsKey) private var backgroundTextureEnabled = true
 
     private let nodes: [CGPoint] = [
@@ -36,19 +48,49 @@ struct MeshBackground: View {
         (9, 10), (10, 11), (11, 12), (10, 12)
     ]
 
+    static func palette(for colorScheme: ColorScheme) -> (start: Color, end: Color) {
+        if colorScheme == .dark {
+            return (Color(red: 0.065, green: 0.10, blue: 0.16),
+                    Color(red: 0.035, green: 0.085, blue: 0.10))
+        }
+        return (Color(red: 0.97, green: 0.965, blue: 0.95),
+                Color(red: 0.87, green: 0.94, blue: 0.96))
+    }
+
     var body: some View {
+        Group {
+            if let viewport, !viewport.isEmpty, !compact {
+                GeometryReader { proxy in
+                    let surface = proxy.frame(in: .global)
+                    Color.clear.overlay(alignment: .topLeading) {
+                        if viewport.intersects(surface) {
+                            artwork
+                                .frame(width: viewport.width, height: viewport.height)
+                                .offset(x: viewport.minX - surface.minX, y: viewport.minY - surface.minY)
+                        } else {
+                            artwork
+                        }
+                    }
+                    .clipped()
+                }
+            } else {
+                artwork
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var artwork: some View {
         let isDark = colorScheme == .dark
         let linkColor = isDark
             ? Color(red: 0.24, green: 0.65, blue: 0.96)
             : Color(red: 0.08, green: 0.40, blue: 0.72)
         let nodeColor = Color.orange
 
-        LinearGradient(
-            colors: isDark
-                ? [Color(red: 0.065, green: 0.10, blue: 0.16),
-                   Color(red: 0.035, green: 0.085, blue: 0.10)]
-                : [Color(red: 0.97, green: 0.965, blue: 0.95),
-                   Color(red: 0.87, green: 0.94, blue: 0.96)],
+        let palette = Self.palette(for: colorScheme)
+        return LinearGradient(
+            colors: [palette.start, palette.end],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
@@ -92,7 +134,5 @@ struct MeshBackground: View {
                 )
             }
         }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 }

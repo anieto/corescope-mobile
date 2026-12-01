@@ -149,6 +149,7 @@ enum class Destination(val title: Int, val icon: ImageVector, val route: TopLeve
     val targetName: String? = null, val targetKey: String? = null,
 )
 @Serializable data object SourceRoute
+@Serializable data object MeshRoamingRoute
 @Serializable data object PacketRoute
 @Serializable data class PacketDetailRoute(val groupId: String)
 @Serializable data object DiagnosticsRoute
@@ -172,9 +173,29 @@ fun NodeScopeApp(model: AppViewModel, preferences: AppPreferences) {
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_START) {
         model.refreshBeaconAfterBackground()
     }
+    var travelForeground by remember { mutableStateOf(false) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { travelForeground = true }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_PAUSE) { travelForeground = false }
+    val travelContext = LocalContext.current
     val sources by model.sources.collectAsStateWithLifecycle()
     val saving by model.saving.collectAsStateWithLifecycle()
     val error by model.writeError.collectAsStateWithLifecycle()
+    LaunchedEffect(travelForeground, preferences.onboarded, preferences.roamingTravel.enabled,
+        preferences.roamingTravel.home, preferences.host, sources) {
+        if (travelForeground && preferences.onboarded && preferences.roamingTravel.enabled && preferences.roamingTravel.home != null) {
+            val fix = org.nodescope.android.feature.map.currentLocation(travelContext, useCached = false)
+                as? org.nodescope.android.feature.map.LocationResult.Found
+            if (fix != null) {
+                try {
+                    model.evaluateTravelLocation(org.nodescope.android.core.model.RoamingFix(fix.coordinate, fix.accuracyMeters))
+                } catch (e: java.io.IOException) {
+                    model.dismissTravelSuggestion()
+                }
+            } else {
+                model.dismissTravelSuggestion()
+            }
+        }
+    }
     if (!preferences.onboarded) {
         Surface(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().meshPageBackground().safeDrawingPadding()) {
@@ -199,7 +220,8 @@ fun NodeScopeApp(model: AppViewModel, preferences: AppPreferences) {
         }
         if (!(sourceStatus.host == selectedHost && sourceStatus.ready)) {
             SourceCheck(sourceStatus.error.takeIf { sourceStatus.host == selectedHost },
-                onRetry = model::retrySourceDetection, onChooseAnother = model::chooseAnotherSource)
+                onRetry = model::retrySourceDetection, onChooseAnother = model::chooseAnotherSource,
+                onReturnHome = if (preferences.visitingHost != null) model::returnFromRoaming else null)
             return
         }
         val liveActions = remember(model) {
@@ -239,21 +261,38 @@ fun NodeScopeApp(model: AppViewModel, preferences: AppPreferences) {
             val selectedSource = sources.firstOrNull { source ->
                 runCatching { normalizeHost(source.host) }.getOrNull().equals(preferences.host, true)
             }
+            val roamingSuggestion by model.roamingSuggestion.collectAsStateWithLifecycle()
+            val roamingError by model.roamingError.collectAsStateWithLifecycle()
+            val homeName = sources.firstOrNull { it.host.equals(preferences.homeHost, true) }?.name ?: preferences.homeHost
+            val visitViewport = preferences.visitingArea?.viewport ?: selectedSource?.viewport ?:
+                selectedSource?.locationCoordinate?.takeIf { preferences.visitingHost != null }?.let {
+                    org.nodescope.android.core.model.RegionCoordinate(it.latitude, it.longitude, 45.0)
+                }
             AppShell(preferences, state, model::setRegion, { model.refresh(); model.reconnectLive() }, model::setAppearance, model::selectDestination,
-                sourceScreen = { onDone -> SourceScreen(sources, preferences.host, saving, error?.asString(), { host -> model.selectSource(host, onDone) }, model.sourceIcons) },
+                sourceScreen = { onDone -> SourceScreen(sources, preferences.homeHost, saving, error?.asString(), { host -> model.selectSource(host, onDone) }, model.sourceIcons) },
+                roamingScreen = { org.nodescope.android.feature.roaming.MeshRoamingScreen(model, preferences) },
+                roamingStatus = {
+                    org.nodescope.android.feature.roaming.MeshRoamingStatus(
+                        homeName, preferences.visitingHost?.let { selectedSource?.name ?: it },
+                        roamingSuggestion, saving, roamingError, model::returnFromRoaming,
+                        { model.tryRoamingSource(it, manual = false) }, model::dismissTravelSuggestion,
+                    )
+                },
                 feed = live, onReconnect = model::reconnectLive, browse = model.browse, monitoredChannels = { model.monitoredChannels },
                 onLiveFeedDemand = model::setLiveFeedDemand,
                 diagnostics = model.diagnostics, cacheStorage = model.cacheStorage, myNodesRepositories = model::myNodesRepositories, myNodesSnapshots = model.myNodesSnapshots, sourceChangedAt = sourceChangedAt,
                 pendingLink = pendingLink, onLinkHandled = model::linkHandled, sourceSessionId = sourceStatus.session.id, onDistanceUnit = model::setDistanceUnit, onBackgroundTexture = model::setBackgroundTexture,
-                sourceName = selectedSource?.name, sourceViewport = selectedSource?.viewport,
-                sourceCountry = selectedSource?.country)
+                sourceName = selectedSource?.name, sourceViewport = visitViewport,
+                sourceCountry = selectedSource?.country,
+                otherSourceNames = sources.associate { runCatching { normalizeHost(it.host).lowercase() }.getOrDefault(it.host) to it.name })
         } }
     }
 }
 
 /** Shown until the selected analyzer is identified as CoreScope or Beacon (iOS app root). */
 @Composable
-private fun SourceCheck(error: UiText?, onRetry: () -> Unit, onChooseAnother: () -> Unit) {
+private fun SourceCheck(error: UiText?, onRetry: () -> Unit, onChooseAnother: () -> Unit,
+                        onReturnHome: (() -> Unit)? = null) {
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().meshPageBackground().safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally) {
@@ -265,6 +304,7 @@ private fun SourceCheck(error: UiText?, onRetry: () -> Unit, onChooseAnother: ()
                 Text(stringResource(R.string.app_couldn_t_identify_this_server), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
                 Text(error.asString(), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 Button(onClick = onRetry) { Text(stringResource(R.string.retry)) }
+                if (onReturnHome != null) TextButton(onClick = onReturnHome) { Text(stringResource(R.string.roaming_return_home)) }
                 TextButton(onClick = onChooseAnother) { Text(stringResource(R.string.app_choose_another_source)) }
             }
         }
@@ -295,6 +335,9 @@ internal fun AppShell(
     sourceSessionId: java.util.UUID? = null,
     onDistanceUnit: (org.nodescope.android.core.storage.DistanceUnit) -> Unit = {},
     onBackgroundTexture: (Boolean) -> Unit = {},
+    otherSourceNames: Map<String, String> = emptyMap(),
+    roamingScreen: (@Composable () -> Unit)? = null,
+    roamingStatus: @Composable () -> Unit = {},
     onLiveFeedDemand: (java.util.UUID, String, org.nodescope.android.core.network.LiveFeedDemand?) -> Unit = { _, _, _ -> },
 ) {
     val context = LocalContext.current
@@ -601,6 +644,7 @@ internal fun AppShell(
                             destination?.hasRoute<LinkProfileRoute>() == true -> stringResource(R.string.app_link_profile)
                             else -> stringResource(when {
                                 destination?.hasRoute<SourceRoute>() == true -> R.string.analyzer
+                                destination?.hasRoute<MeshRoamingRoute>() == true -> R.string.roaming_title
                                 destination?.hasRoute<MapLabRoute>() == true -> R.string.map_lab
                                 destination?.hasRoute<PacketRoute>() == true -> R.string.live_packets
                                 destination?.hasRoute<PacketDetailRoute>() == true -> R.string.packet_details
@@ -678,6 +722,7 @@ internal fun AppShell(
                 Column(Modifier.weight(1f).then(if (expanded) Modifier.padding(top = PaneGap, end = PaneGap, bottom = PaneGap).clip(PaneShape)
                     .meshPageBackground(subdued = !strongMesh) else Modifier)) {
                     if (expanded) appBar()
+                    roamingStatus()
                     if (isRoot && currentTab in listOf(Destination.MAP.name, Destination.EXPLORE.name)) {
                         if (state.loading) {
                             LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -1015,6 +1060,7 @@ internal fun AppShell(
                         screen<SettingsRoute> {
                             SettingsScreen(preferences, currentFeed.connection, state.error, sourceChangedAt, onAppearance,
                                 onSource = { nav.navigate(SourceRoute) },
+                                onRoaming = roamingScreen?.let { { nav.navigate(MeshRoamingRoute) } },
                                 onAccount = if (org.nodescope.android.core.design.LocalBeaconSource.current) null else ({ nav.navigate(CoreScopeAccountRoute()) }),
                                 accountSourceName = sourceName,
                                 onDiagnostics = { if (diagnostics != null) nav.navigate(DiagnosticsRoute) },
@@ -1036,7 +1082,8 @@ internal fun AppShell(
                                     onAccount = { nav.navigate(CoreScopeAccountRoute()) },
                                     onNode = ::openNode,
                                     onObserver = { id, name -> nav.navigate(ObserverRoute(id, name)) },
-                                    onChannel = { id, name -> nav.navigate(ChannelRoute(id, name)) }), sourceName = sourceName)
+                                    onChannel = { id, name -> nav.navigate(ChannelRoute(id, name)) }), sourceName = sourceName,
+                                otherSourceNames = otherSourceNames)
                         }
                         screen<CoreScopeAccountRoute> { backStack ->
                             val route = backStack.toRoute<CoreScopeAccountRoute>()
@@ -1085,6 +1132,7 @@ internal fun AppShell(
                             }
                         }
                         screen<SourceRoute> { sourceScreen { nav.popBackStack() } }
+                        screen<MeshRoamingRoute> { roamingScreen?.invoke() }
                         screen<MapLabRoute> {
                             val sample = remember { mapLabSnapshot() }
                             MapScreen(sample, onNode = {}, sampleRoute = sample.nodes.mapNotNull { it.coordinate })

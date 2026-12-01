@@ -57,19 +57,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your location helps center maps, sort analyzer sources by distance, and guide you in Field Tools and NodeVision while you use the app."
+            "value" : "Your location helps center maps, sort analyzer sources, suggest local sources when you opt into Mesh Roaming, and guide you in Field Tools and NodeVision."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tu ubicación ayuda a centrar los mapas, ordenar las fuentes de analizadores por distancia y orientarte en las herramientas de campo y en NodeVision mientras usas la app."
+            "value" : "Tu ubicación ayuda a centrar los mapas, ordenar las fuentes de analizadores, sugerir fuentes locales si activas Mesh Roaming y orientarte en las herramientas de campo y NodeVision."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sua localização ajuda a centralizar os mapas, ordenar as fontes de analisadores por distância e orientar você nas ferramentas de campo e no NodeVision enquanto usa o app."
+            "value" : "Sua localização ajuda a centralizar os mapas, ordenar as fontes de analisadores, sugerir fontes locais se você ativar o Mesh Roaming e orientar você nas ferramentas de campo e no NodeVision."
           }
         }
       }

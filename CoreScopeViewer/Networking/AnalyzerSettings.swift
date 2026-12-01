@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SwiftUI
 
 /// Holds the single configurable CoreScope host the app talks to. Defaults
 /// to MeshTexas's analyzer, but any CoreScope-hosting community's host can
@@ -11,6 +12,13 @@ final class AnalyzerSettings {
     static let defaultHost = "analyzer.meshtexas.org"
 
     private static let hostDefaultsKey = "analyzerHost"
+    private static let visitingHostDefaultsKey = "meshRoamingVisitingHost"
+    private static let visitingAreaDefaultsKey = "meshRoamingVisitingMapArea"
+
+    private let defaults: UserDefaults
+    private(set) var homeHost: String
+    private(set) var visitingHost: String?
+    private(set) var visitingMapArea: RoamingArea?
     private(set) var sourceSession = AnalyzerSourceSession()
     private(set) var beaconBackend: BeaconBackend?
     private(set) var backendSelectionError: String?
@@ -21,21 +29,82 @@ final class AnalyzerSettings {
     private(set) var sourcePresentationID = UUID()
 
     var host: String {
-        didSet {
-            if Self.normalizedHost(oldValue).lowercased() != Self.normalizedHost(host).lowercased() {
-                beaconBackend = nil
-                backendSelectionError = nil
-                renewSourceSession()
-                requestSourceResolution()
-            }
-            UserDefaults.standard.set(host, forKey: Self.hostDefaultsKey)
+        get { visitingHost ?? homeHost }
+        set {
+            let previousHost = host
+            homeHost = newValue
+            defaults.set(newValue, forKey: Self.hostDefaultsKey)
+            setVisitingHost(nil)
+            activeHostDidChange(from: previousHost)
         }
     }
 
-    var savedHost: String? { UserDefaults.standard.string(forKey: Self.hostDefaultsKey) }
+    var savedHost: String? { defaults.string(forKey: Self.hostDefaultsKey) }
 
-    init() {
-        host = UserDefaults.standard.string(forKey: Self.hostDefaultsKey) ?? Self.defaultHost
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        homeHost = defaults.string(forKey: Self.hostDefaultsKey) ?? Self.defaultHost
+        visitingHost = defaults.string(forKey: Self.visitingHostDefaultsKey)
+        if visitingHost != nil, let data = defaults.data(forKey: Self.visitingAreaDefaultsKey) {
+            visitingMapArea = try? JSONDecoder().decode(RoamingArea.self, from: data)
+        }
+    }
+
+    /// Check the destination with an independent session while the current feed stays active.
+    @MainActor
+    func checkVisitingSource(
+        _ source: AnalyzerSource, catalog: BeaconServerCatalog = .shared,
+        session: URLSession = .shared
+    ) async throws {
+        let host = Self.normalizedHost(source.host)
+        guard let baseURL = URL(string: "https://\(host)"), baseURL.host != nil else {
+            throw URLError(.badURL)
+        }
+        let probe = AnalyzerSourceSession()
+        defer { probe.invalidate() }
+        let backend: any AnalyzerBackend
+        switch source.backendType {
+        case .coreScope:
+            backend = CoreScopeBackend(client: APIClient(baseURL: baseURL, session: session), sourceSession: probe)
+        case .beacon:
+            let client = try BeaconAPIClient(baseURL: baseURL, sourceSession: probe, session: session)
+            let info = try await catalog.resolve(using: client, refreshKnown: true)
+            backend = try BeaconBackend(client: client, verifiedServerInfo: info)
+        }
+        _ = try await backend.packetPage(region: nil, pageSize: 1, payloadType: nil, cursor: nil)
+        try Task.checkCancellation()
+    }
+
+    /// Call after the destination has passed its connection check.
+    func beginVisit(to destination: String, mapArea: RoamingArea? = nil) {
+        let destination = Self.normalizedHost(destination)
+        let previousHost = host
+        guard !destination.isEmpty,
+              destination.lowercased() != Self.normalizedHost(homeHost).lowercased(),
+              destination.lowercased() != Self.normalizedHost(previousHost).lowercased() else { return }
+        setVisitingHost(destination, mapArea: mapArea)
+        activeHostDidChange(from: previousHost)
+    }
+
+    func returnToHomeSource() {
+        guard let visitingHost else { return }
+        setVisitingHost(nil)
+        activeHostDidChange(from: visitingHost)
+    }
+
+    private func setVisitingHost(_ value: String?, mapArea: RoamingArea? = nil) {
+        defaults.set(value, forKey: Self.visitingHostDefaultsKey)
+        defaults.set(mapArea.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.visitingAreaDefaultsKey)
+        visitingMapArea = mapArea
+        visitingHost = value
+    }
+
+    private func activeHostDidChange(from previousHost: String) {
+        guard Self.normalizedHost(previousHost).lowercased() != Self.normalizedHost(host).lowercased() else { return }
+        beaconBackend = nil
+        backendSelectionError = nil
+        renewSourceSession()
+        requestSourceResolution()
     }
 
     func requestSourceResolution() {
@@ -204,5 +273,49 @@ final class AnalyzerSettings {
 
     private var normalizedHost: String {
         Self.normalizedHost(host)
+    }
+}
+
+
+/// A view preference backed by local storage for the analyzer currently in use.
+@propertyWrapper
+struct AnalyzerPreference<Value: Codable>: DynamicProperty {
+    @Environment(AnalyzerSettings.self) private var settings
+    @AppStorage private var stored: Data
+    private let defaultValue: Value
+
+    init(wrappedValue: Value, _ key: String) {
+        defaultValue = wrappedValue
+        _stored = AppStorage(wrappedValue: Data(), "analyzerPreference." + key)
+    }
+
+    var wrappedValue: Value {
+        get { value(for: sourceKey) }
+        nonmutating set { setValue(newValue, for: sourceKey) }
+    }
+
+    var projectedValue: Binding<Value> {
+        let source = sourceKey
+        return Binding(get: { value(for: source) }, set: { setValue($0, for: source) })
+    }
+
+    private var sourceKey: String {
+        AnalyzerSettings.normalizedHost(settings.host).lowercased()
+    }
+
+    private var values: [String: Value] {
+        (try? JSONDecoder().decode([String: Value].self, from: stored)) ?? [:]
+    }
+
+    private func value(for source: String) -> Value {
+        values[source] ?? defaultValue
+    }
+
+    private func setValue(_ value: Value, for source: String) {
+        var updated = values
+        updated.updateValue(value, forKey: source)
+        if let data = try? JSONEncoder().encode(updated) {
+            stored = data
+        }
     }
 }

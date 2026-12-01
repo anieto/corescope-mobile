@@ -267,7 +267,7 @@ private struct BeaconPacketSidebar: View {
     @Environment(LiveTrafficPause.self) private var livePause
     @Environment(PacketReplayStore.self) private var replayStore
     @State private var consumerID = UUID()
-    @State private var filterType: Int?
+    @AnalyzerPreference("packets.payloadType") private var filterType: Int? = nil
     @State private var showsFilters = false
     @State private var detailRow: BeaconLiveRecovery.Row?
     /// The rows shown while the list is held (paused, a packet picked or a replay running).
@@ -813,7 +813,7 @@ private struct CoreScopeMapLivePacketSidebar: View {
     @Environment(LiveTrafficPause.self) private var livePause
     @State private var feedModel = LiveObservationFeedModel()
     @State private var isReadingOlderPackets = false
-    @State private var filterType: Int?
+    @AnalyzerPreference("packets.payloadType") private var filterType: Int? = nil
     @State private var isFiltersPresented = false
     @State private var keepsSelectionWhenReplayStops = false
     @State private var detailGroup: LiveObservationGroup?
@@ -1084,7 +1084,7 @@ struct PacketFeedScreen: View {
     @Environment(RegionFilterStore.self) private var regionFilter
     @Environment(ObserverRegionLookup.self) private var observerRegionLookup
     @State private var feedModel = LiveObservationFeedModel()
-    @State private var filterType: Int?
+    @AnalyzerPreference("packets.payloadType") private var filterType: Int? = nil
     @State private var isFiltersPresented = false
 
     var body: some View {

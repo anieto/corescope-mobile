@@ -26,7 +26,7 @@ internal fun hasLocationPermission(context: Context) = LOCATION_PERMISSIONS.any 
 }
 
 internal sealed interface LocationResult {
-    data class Found(val coordinate: Coordinate) : LocationResult
+    data class Found(val coordinate: Coordinate, val accuracyMeters: Double) : LocationResult
     data object ServicesOff : LocationResult
     data object Unavailable : LocationResult
 }
@@ -37,7 +37,7 @@ internal sealed interface LocationResult {
  * asked once, giving up after 15 seconds.
  */
 @SuppressLint("MissingPermission") // callers check hasLocationPermission first
-internal suspend fun currentLocation(context: Context): LocationResult {
+internal suspend fun currentLocation(context: Context, useCached: Boolean = true): LocationResult {
     if (!hasLocationPermission(context)) return LocationResult.Unavailable
     val manager = context.getSystemService(LocationManager::class.java) ?: return LocationResult.Unavailable
     val hasFineLocation = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
@@ -48,7 +48,7 @@ internal suspend fun currentLocation(context: Context): LocationResult {
         if (hasFineLocation) add(LocationManager.GPS_PROVIDER)
     }.filter { runCatching { manager.isProviderEnabled(it) }.getOrDefault(false) }
     if (providers.isEmpty()) return LocationResult.ServicesOff
-    val recent = providers.mapNotNull { runCatching { manager.getLastKnownLocation(it) }.getOrNull() }
+    val recent = providers.takeIf { useCached }.orEmpty().mapNotNull { runCatching { manager.getLastKnownLocation(it) }.getOrNull() }
         .filter { System.currentTimeMillis() - it.time < 2 * 60_000 }.maxByOrNull { it.time }
     val location = recent ?: withTimeoutOrNull(15_000) {
         providers.firstNotNullOfOrNull { provider ->
@@ -61,7 +61,8 @@ internal suspend fun currentLocation(context: Context): LocationResult {
             }
         }
     }
-    return location?.let { Coordinate.valid(it.latitude, it.longitude) }?.let(LocationResult::Found) ?: LocationResult.Unavailable
+    val coordinate = location?.let { Coordinate.valid(it.latitude, it.longitude) } ?: return LocationResult.Unavailable
+    return LocationResult.Found(coordinate, if (location.hasAccuracy()) location.accuracy.toDouble() else Double.POSITIVE_INFINITY)
 }
 
 @SuppressLint("MissingPermission")

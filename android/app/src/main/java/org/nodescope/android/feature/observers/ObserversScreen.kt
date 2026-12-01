@@ -41,9 +41,9 @@ fun ObserversScreen(
     resetRequest: Int = 0,
 ) {
     val state by model.observers.state.collectAsStateWithLifecycle()
-    var activity by rememberSaveable { mutableStateOf(ObserverActivity.ALL) }
-    var hardware by rememberSaveable { mutableStateOf<String?>(null) }
-    var sort by rememberSaveable { mutableStateOf(ObserverSort.RECENT) }
+    var activity by rememberAnalyzerEnumFilter(selection.host, "observers.activity", ObserverActivity.ALL)
+    var hardware by rememberAnalyzerFilter<String?>(selection.host, "observers.hardware", null, { it }, { it })
+    var sort by rememberAnalyzerEnumFilter(selection.host, "observers.sort", ObserverSort.RECENT)
     var query by rememberSaveable { mutableStateOf("") }
     var searching by rememberSaveable { mutableStateOf(false) }
     var showFilters by remember { mutableStateOf(false) }

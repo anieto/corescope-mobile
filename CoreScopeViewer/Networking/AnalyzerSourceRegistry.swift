@@ -25,6 +25,7 @@ struct AnalyzerSource: Codable, Hashable, Identifiable {
     var country: String? = nil
     var location: [Double]? = nil
     var serviceAreas: [AnalyzerServiceArea]? = nil
+    var feedImports: [AnalyzerFeedImport]? = nil
 
     var locationCoordinate: CLLocationCoordinate2D? {
         guard let location, location.count == 2 else { return nil }
@@ -60,6 +61,7 @@ extension AnalyzerSource {
         country = AnalyzerSourceChoices.countryCode(try? fields.decode(String.self, forKey: .country))
         location = try? fields.decode([Double].self, forKey: .location)
         serviceAreas = try? fields.decode([AnalyzerServiceArea].self, forKey: .serviceAreas)
+        feedImports = try? fields.decode([AnalyzerFeedImport].self, forKey: .feedImports)
     }
 }
 
@@ -68,13 +70,37 @@ struct AnalyzerServiceArea: Codable, Hashable {
     var subdivision: String? = nil
     var subdivisionName: String? = nil
     var metros: [AnalyzerMetro]? = nil
+    var coversSubdivision: Bool? = nil
 }
 
 struct AnalyzerMetro: Codable, Hashable, Identifiable {
     let id: String
     let name: String
     var center: [Double]? = nil
+    /// An optional override for the default metro suggestion radius.
+    var roaming: AnalyzerRoamingEligibility? = nil
 }
+
+extension AnalyzerMetro {
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        id = try fields.decode(String.self, forKey: .id)
+        name = try fields.decode(String.self, forKey: .name)
+        center = try fields.decodeIfPresent([Double].self, forKey: .center)
+        roaming = try? fields.decode(AnalyzerRoamingEligibility.self, forKey: .roaming)
+    }
+}
+
+struct AnalyzerRoamingEligibility: Codable, Hashable {
+    let radiusKm: Double
+}
+
+struct AnalyzerFeedImport: Codable, Hashable {
+    var sourceId: String?
+    var subdivision: String?
+    var metroID: String?
+}
+
 
 struct AnalyzerSourceChoices {
     struct CountrySection: Identifiable {
@@ -139,7 +165,7 @@ struct AnalyzerSourceChoices {
         return (localSources.first(where: \.isDefault) ?? localSources.first)?.host
     }
 
-    func nearest(to coordinate: CLLocationCoordinate2D) -> [AnalyzerSource] {
+    func nearest(to coordinate: CLLocationCoordinate2D, prefersMeshTexas: Bool = true) -> [AnalyzerSource] {
         let origin = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
         let ranked: [(index: Int, source: AnalyzerSource, distance: Double)] = sources.enumerated().map { index, source in
             let distance = source.locationCoordinate.map {
@@ -151,7 +177,7 @@ struct AnalyzerSourceChoices {
             if first.distance == second.distance { return first.index < second.index }
             return first.distance < second.distance
         }.map(\.source)
-        if let meshTexas = sorted.firstIndex(where: { $0.id == "meshtexas" }), meshTexas > 0,
+        if prefersMeshTexas, let meshTexas = sorted.firstIndex(where: { $0.id == "meshtexas" }), meshTexas > 0,
            Self.isInTexas(coordinate) {
             let preferred = sorted.remove(at: meshTexas)
             sorted.insert(preferred, at: 0)
@@ -249,6 +275,13 @@ final class AnalyzerSourceRegistry {
         self.session = session
         sources = defaults.data(forKey: Self.cachedDocumentDefaultsKey)
             .flatMap { try? Self.decodeV2($0).sources } ?? Self.bundledSources
+    }
+
+    func displayName(forHost host: String) -> String {
+        let normalizedHost = AnalyzerSettings.normalizedHost(host)
+        return sources.first {
+            AnalyzerSettings.normalizedHost($0.host).caseInsensitiveCompare(normalizedHost) == .orderedSame
+        }?.name ?? host
     }
 
     func refresh() async {

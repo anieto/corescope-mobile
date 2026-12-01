@@ -1,5 +1,7 @@
 package org.nodescope.android.feature.packets
 
+import org.nodescope.android.core.design.rememberAnalyzerFilter
+
 import org.nodescope.android.core.design.UiText
 import org.nodescope.android.core.network.analyzerErrorText
 
@@ -55,7 +57,7 @@ fun BeaconPacketScreen(feed: LiveFeedState, host: String, regionControl: @Compos
     /** Resuming live also ends a selection or replay (iOS "Resume Live"). */
     onResumeLive: () -> Unit = {},
     onPacket: (String) -> Unit) {
-    var filterType by rememberSaveable { mutableStateOf<String?>(null) }
+    var filterType by rememberAnalyzerFilter<String?>(host, "packets.payloadType", null, { it }, { it })
     var showFilters by remember { mutableStateOf(false) }
     val region = feed.selection?.region?.uppercase()
     val filter = LiveBrowseFilter(region, filterType?.let { payloadTypeCodes[it] })

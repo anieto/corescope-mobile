@@ -69,6 +69,25 @@
       "country": "US",
       "subtitle": "Central Texas Meshcore",
       "isDefault": false,
+      "feedImports": [
+        {
+          "sourceId": "meshtexas",
+          "subdivision": "US-TX"
+        },
+        {
+          "sourceId": "ntxmesh",
+          "subdivision": "US-TX",
+          "metroID": "dfw"
+        },
+        {
+          "sourceId": "gulf-coast-mesh",
+          "subdivision": "US-LA"
+        },
+        {
+          "sourceId": "gulf-coast-mesh",
+          "subdivision": "US-MS"
+        }
+      ],
       "serviceAreas": [
         {
           "country": "US",
@@ -324,6 +343,11 @@
       "country": "US",
       "subtitle": "Chicago and surrounding suburbs",
       "isDefault": false,
+      "mapCenter": [
+        41.839,
+        -87.752
+      ],
+      "mapRadiusKm": 45,
       "serviceAreas": [
         {
           "country": "US",
@@ -336,7 +360,10 @@
               "center": [
                 41.88,
                 -87.63
-              ]
+              ],
+              "roaming": {
+                "radiusKm": 30
+              }
             }
           ]
         }
@@ -355,6 +382,7 @@
           "country": "US",
           "subdivision": "US-CT",
           "subdivisionName": "Connecticut",
+          "coversSubdivision": true,
           "metros": []
         }
       ],
@@ -410,6 +438,7 @@
           "country": "US",
           "subdivision": "US-CT",
           "subdivisionName": "Connecticut",
+          "coversSubdivision": true,
           "metros": []
         },
         {

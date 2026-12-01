@@ -56,6 +56,7 @@ fun SettingsScreen(
     /** Shows this build's highlights again; null hides the row. */
     whatsNewVersion: String? = null, onWhatsNew: () -> Unit = {},
     onAccount: (() -> Unit)? = null, accountSourceName: String? = null,
+    onRoaming: (() -> Unit)? = null,
 ) {
     val resources = LocalResources.current
     // After an analyzer change, report whether the new source connects (as iOS does).
@@ -154,7 +155,10 @@ fun SettingsScreen(
             }
             item {
                 Panel(stringResource(R.string.settings_analyzer), Icons.Outlined.Dns) {
-                    NavigationRow(stringResource(R.string.settings_choose_source), preferences.host, Icons.Outlined.Hub, onSource)
+                    NavigationRow(stringResource(R.string.settings_choose_source), preferences.homeHost, Icons.Outlined.Hub, onSource)
+                    onRoaming?.let {
+                        NavigationRow(stringResource(R.string.roaming_title), stringResource(R.string.roaming_subtitle), Icons.Outlined.Map, it)
+                    }
                     if (onAccount != null) {
                         val context = LocalContext.current
                         val hasSession = runCatching {

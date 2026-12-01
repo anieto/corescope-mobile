@@ -15,10 +15,14 @@ import Observation
 final class RegionFilterStore {
     private static let selectedRegionDefaultsKey = "selectedRegion"
 
+    private let defaults: UserDefaults
+    private var selectionDefaultsKey = RegionFilterStore.selectedRegionDefaultsKey
+    private var configuredHomeHost: String?
+
     var regions: RegionsMap = [:]
     var selectedRegion: String? {
         didSet {
-            UserDefaults.standard.set(selectedRegion, forKey: Self.selectedRegionDefaultsKey)
+            defaults.set(selectedRegion, forKey: selectionDefaultsKey)
         }
     }
     private(set) var iataCoords: [String: IataCoordinate] = [:]
@@ -28,13 +32,29 @@ final class RegionFilterStore {
     private var cacheNamespace = ""
     private var sourcePresentationID: UUID?
 
-    init() {
-        selectedRegion = UserDefaults.standard.string(forKey: Self.selectedRegionDefaultsKey)
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        selectedRegion = defaults.string(forKey: Self.selectedRegionDefaultsKey)
     }
 
     func configure(settings: AnalyzerSettings) {
         let backend = AnalyzerBackendFactory.make(settings: settings)
-        if let sourcePresentationID, sourcePresentationID != settings.sourcePresentationID { reset() }
+        let homeHost = AnalyzerSettings.normalizedHost(settings.homeHost).lowercased()
+        let nextKey = settings.visitingHost.map {
+            "\(Self.selectedRegionDefaultsKey).visiting.\(AnalyzerSettings.normalizedHost($0).lowercased())"
+        } ?? Self.selectedRegionDefaultsKey
+        if sourcePresentationID != settings.sourcePresentationID || selectionDefaultsKey != nextKey {
+            regions = [:]
+            iataCoords = [:]
+            quickPicks = []
+            selectionDefaultsKey = nextKey
+            if let configuredHomeHost, configuredHomeHost != homeHost, settings.visitingHost == nil {
+                selectedRegion = nil
+            } else {
+                selectedRegion = defaults.string(forKey: nextKey)
+            }
+        }
+        configuredHomeHost = homeHost
         sourcePresentationID = settings.sourcePresentationID
         apiClient = backend
         cacheNamespace = backend.cacheIdentifier

@@ -16,6 +16,7 @@ import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Keyboard
+import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material.icons.outlined.Sensors
@@ -159,5 +160,6 @@ private fun String.vector(): ImageVector = when (this) {
     "drafts" -> Icons.Outlined.EditNote
     "notifications" -> Icons.Outlined.NotificationsNone
     "nodeVision" -> Icons.Outlined.CameraAlt
+    "meshRoaming" -> Icons.Outlined.LocationOn
     else -> Icons.Outlined.AutoAwesome
 }

@@ -910,7 +910,11 @@ struct MapScreen: View {
                 replayPings = []
                 isReplayMode = false
                 hasCenteredCamera = false
-                cameraPosition = .automatic
+                if settings.visitingHost != nil, let viewport = communitySourceViewport {
+                    moveCamera(to: viewport.center, radiusKm: viewport.radiusKm)
+                } else {
+                    cameraPosition = .automatic
+                }
             }
 
             viewModel.configure(settings: settings)
@@ -2875,7 +2879,8 @@ struct MapScreen: View {
     }
 
     private var communitySourceViewport: (center: CLLocationCoordinate2D, radiusKm: Double)? {
-        RegionCameraFraming.communityViewport(registry: analyzerSourceRegistry, host: settings.host)
+        RegionCameraFraming.roamingViewport(settings: settings, registry: analyzerSourceRegistry)
+            ?? RegionCameraFraming.communityViewport(registry: analyzerSourceRegistry, host: settings.host)
     }
 
     private var communitySourceViewportSignature: String? {
@@ -5197,6 +5202,25 @@ enum RegionCameraFraming {
         let latitudeSpan = max((radiusKm * 2.4) / 111, 0.15)
         let longitudeSpan = max(latitudeSpan / max(cos(center.latitude * .pi / 180), 0.2), 0.15)
         return MKCoordinateSpan(latitudeDelta: latitudeSpan, longitudeDelta: longitudeSpan)
+    }
+
+    /// A suggested visit opens at its matched destination. Older and manual visits
+    /// can use the directory’s normal map framing or the source’s community location.
+    @MainActor
+    static func roamingViewport(
+        settings: AnalyzerSettings, registry: AnalyzerSourceRegistry
+    ) -> (center: CLLocationCoordinate2D, radiusKm: Double)? {
+        guard let host = settings.visitingHost else { return nil }
+        if let area = settings.visitingMapArea, CLLocationCoordinate2DIsValid(area.center.coordinate) {
+            let radius = area.radiusMeters.flatMap { $0.isFinite && $0 > 0 ? $0 / 1_000 : nil } ?? 75
+            return (area.center.coordinate, radius)
+        }
+        if let viewport = communityViewport(registry: registry, host: host) { return viewport }
+        let source = registry.sources.first {
+            AnalyzerSettings.normalizedHost($0.host).caseInsensitiveCompare(host) == .orderedSame
+        }
+        guard let center = source?.locationCoordinate else { return nil }
+        return (center, 45)
     }
 
     /// The community registry's viewport for this analyzer, if it publishes one.

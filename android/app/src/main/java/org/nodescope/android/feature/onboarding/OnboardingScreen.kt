@@ -134,6 +134,7 @@ fun OnboardingScreen(
                     FeatureRow(Icons.Outlined.Route, stringResource(R.string.onboarding_watch_packet_routes),
                         stringResource(R.string.onboarding_live_routes_animate_hop_by_hop_open_a))
                     FeatureRow(Icons.Outlined.FilterList, stringResource(R.string.onboarding_focus_your_view), stringResource(R.string.onboarding_choose_a_region_on_the_map_to_narrow))
+                    FeatureRow(Icons.Outlined.Map, stringResource(R.string.roaming_title), stringResource(R.string.roaming_onboarding))
                 }
             }
             if (accountSupported) {

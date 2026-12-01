@@ -44,9 +44,9 @@ fun ChannelsScreen(
     val channelState by model.channels.collectAsStateWithLifecycle()
     val packetState by model.packets.state.collectAsStateWithLifecycle()
     val stored by model.monitor.channels.collectAsStateWithLifecycle()
-    var source by rememberSaveable { mutableStateOf(ChannelSource.ALL) }
-    var activity by rememberSaveable { mutableStateOf(ChannelActivity.ALL) }
-    var sort by rememberSaveable { mutableStateOf(ChannelSort.RECENT) }
+    var source by rememberAnalyzerEnumFilter(selection.host, "channels.source", ChannelSource.ALL)
+    var activity by rememberAnalyzerEnumFilter(selection.host, "channels.activity", ChannelActivity.ALL)
+    var sort by rememberAnalyzerEnumFilter(selection.host, "channels.sort", ChannelSort.RECENT)
     var query by rememberSaveable { mutableStateOf("") }
     var searching by rememberSaveable { mutableStateOf(false) }
     var showFilters by remember { mutableStateOf(false) }

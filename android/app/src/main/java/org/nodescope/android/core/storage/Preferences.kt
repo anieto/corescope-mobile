@@ -4,6 +4,7 @@ import android.content.Context
 import android.icu.util.LocaleData
 import android.icu.util.ULocale
 import android.os.Build
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
 import java.io.IOException
@@ -11,7 +12,11 @@ import java.util.Locale
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import org.nodescope.android.core.model.DEFAULT_HOST
+import org.nodescope.android.core.model.RoamingArea
+import org.nodescope.android.core.model.RoamingTravel
 
 enum class Appearance { SYSTEM, LIGHT, DARK }
 /** Until the user chooses a unit, distances follow the device region. */
@@ -50,7 +55,11 @@ data class AppPreferences(
     val backgroundTexture: Boolean = true,
     /** The persisted host, when one has actually been selected. */
     val savedHost: String? = null,
+    val visitingHost: String? = null,
+    val visitingArea: RoamingArea? = null,
+    val roamingTravel: RoamingTravel = RoamingTravel(),
 ) {
+    val homeHost: String get() = savedHost ?: DEFAULT_HOST
     val distanceUnit: DistanceUnit get() = storedDistanceUnit ?: DistanceUnit.defaultUnit()
 }
 interface PreferencesStore {
@@ -67,8 +76,11 @@ interface PreferencesStore {
     suspend fun takeWhatsNewLastSeen(current: String): String? = current
 }
 private val Context.preferences by preferencesDataStore("nodescope")
-class AndroidPreferences(context: Context, private val appVersion: String = "") : PreferencesStore {
-    private val store = context.preferences
+class AndroidPreferences(
+    context: Context,
+    private val appVersion: String = "",
+    private val store: DataStore<Preferences> = context.preferences,
+) : PreferencesStore {
     private val whatsNewLastSeen = stringPreferencesKey("whats_new_last_seen")
     private val host = stringPreferencesKey("host")
     private val onboarded = booleanPreferencesKey("onboarded")
@@ -79,25 +91,70 @@ class AndroidPreferences(context: Context, private val appVersion: String = "") 
     private val registry = stringPreferencesKey("registry_typed_v2")
     private val distanceUnit = stringPreferencesKey("distance_unit")
     private val backgroundTexture = booleanPreferencesKey("background_texture")
+    private val visitingHost = stringPreferencesKey("roaming_visiting_host")
+    private val visitingArea = stringPreferencesKey("roaming_visiting_area")
+    private val travel = stringPreferencesKey("roaming_travel")
+    private fun visitRegion(host: String) = stringPreferencesKey("roaming_region_" + host.lowercase())
+    private fun Preferences.roamingTravel() = this[travel]?.let { raw ->
+        runCatching { Json.decodeFromString<RoamingTravel>(raw) }.getOrNull()
+    } ?: RoamingTravel()
+
     override val values = store.data.catch {
         if (it is IOException) emit(emptyPreferences()) else throw it
     }.map {
-        AppPreferences(it[host] ?: DEFAULT_HOST, it[onboarded] ?: false,
+        val visitor = it[visitingHost]
+        AppPreferences(visitor ?: it[host] ?: DEFAULT_HOST, it[onboarded] ?: false,
             Appearance.entries.firstOrNull { mode -> mode.name == it[appearance] } ?: Appearance.SYSTEM,
-            it[region], it[destination] ?: "MAP", it[registry],
+            if (visitor != null) it[visitRegion(visitor)] else it[region], it[destination] ?: "MAP", it[registry],
             DistanceUnit.entries.firstOrNull { unit -> unit.name == it[distanceUnit] },
-            it[backgroundTexture] ?: true, savedHost = it[host])
+            it[backgroundTexture] ?: true, savedHost = it[host], visitingHost = visitor,
+            visitingArea = it[visitingArea]?.let { raw -> runCatching { Json.decodeFromString<RoamingArea>(raw) }.getOrNull() },
+            roamingTravel = it.roamingTravel())
     }
     override suspend fun selectSource(host: String) {
         store.edit {
             // Finishing onboarding counts as having seen this build's highlights: new installs aren't shown them.
             if (it[onboarded] != true && appVersion.isNotEmpty()) it[whatsNewLastSeen] = appVersion
-            it[this.host] = host; it[onboarded] = true; it.remove(region)
+            if (it[visitingHost] == null || !host.equals(it[this.host] ?: DEFAULT_HOST, ignoreCase = true)) {
+                it.remove(region)
+            }
+            it[this.host] = host
+            it[onboarded] = true
+            it.remove(visitingHost)
+            it.remove(visitingArea)
         }
     }
     override suspend fun setRegion(region: String?) {
-        store.edit { if (region == null) it.remove(this.region) else it[this.region] = region }
+        store.edit {
+            val key = it[visitingHost]?.let(::visitRegion) ?: this.region
+            if (region == null) it.remove(key) else it[key] = region
+        }
     }
+    suspend fun beginVisit(target: String, mapArea: RoamingArea?, openMap: Boolean) {
+        store.edit {
+            it[visitingHost] = target
+            if (mapArea == null) it.remove(visitingArea) else it[visitingArea] = Json.encodeToString(mapArea)
+            if (openMap) it[destination] = "MAP"
+            val state = it.roamingTravel()
+            if (state.stay != null) it[travel] = Json.encodeToString(state.copy(stay = state.stay.copy(tried = true)))
+        }
+    }
+
+    suspend fun returnHome() {
+        store.edit {
+            it.remove(visitingHost)
+            it.remove(visitingArea)
+        }
+    }
+
+    suspend fun updateRoamingTravel(transform: (RoamingTravel) -> RoamingTravel) {
+        store.edit {
+            val state = it.roamingTravel()
+            val updated = transform(state)
+            if (updated != state) it[travel] = Json.encodeToString(updated)
+        }
+    }
+
     override suspend fun setAppearance(appearance: Appearance) { store.edit { it[this.appearance] = appearance.name } }
     override suspend fun setDestination(destination: String) { store.edit { it[this.destination] = destination } }
     override suspend fun cacheRegistry(document: String) { store.edit { it[registry] = document } }

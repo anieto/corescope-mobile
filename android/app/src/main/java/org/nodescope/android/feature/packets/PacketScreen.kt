@@ -1,5 +1,7 @@
 package org.nodescope.android.feature.packets
 
+import org.nodescope.android.core.design.rememberAnalyzerFilter
+
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import org.nodescope.android.R
@@ -73,7 +75,7 @@ fun PacketScreen(feed: LiveFeedState, onReconnect: () -> Unit, regionControl: @C
     selectedId: String? = null, selectedActions: (@Composable (TransmissionGroup) -> Unit)? = null,
     /** Resuming live also ends a selection or replay (iOS "Resume Live"). */
     onResumeLive: () -> Unit = {}) {
-    var filter by rememberSaveable { mutableStateOf<String?>(null) }
+    var filter by rememberAnalyzerFilter<String?>(feed.selection?.host, "packets.payloadType", null, { it }, { it })
     var showFilters by remember { mutableStateOf(false) }
     // Unchanged transmissions keep their previous instance, so their rows skip recomposition when
     // a new packet arrives (rows are only skipped for the same instance); otherwise every visible

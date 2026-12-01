@@ -120,10 +120,152 @@ struct AnalyzerSourceLogoTests {
         let choices = AnalyzerSourceChoices(sources: sources)
         #expect(choices.nearest(to: .init(latitude: 30.27, longitude: -97.74)).map(\.id) ==
                 ["meshtexas", "comchan", "nearby", "arkansas"])
+        let austin = CLLocationCoordinate2D(latitude: 30.27, longitude: -97.74)
+        #expect(choices.nearest(to: austin, prefersMeshTexas: false).map(\.id) ==
+                ["comchan", "nearby", "meshtexas", "arkansas"])
         #expect(choices.nearest(to: .init(latitude: 33.45, longitude: -94.02)).first?.id == "arkansas")
         let withoutMeshTexas = AnalyzerSourceChoices(sources: Array(sources.dropFirst()))
         #expect(withoutMeshTexas.nearest(to: .init(latitude: 30.27, longitude: -97.74)).map(\.id) ==
                 ["comchan", "nearby", "arkansas"])
+    }
+
+    @Test @MainActor func travelSuggestionsRequireConfirmedCoverageAndStayQuietUntilAnotherVisit() throws {
+        let suite = "RoamingSuggestions-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("CommunitySources/sources-v2.json"))
+        let sources = try JSONDecoder().decode(AnalyzerSourceRegistryDocument.self, from: data).sources
+        let home = try #require(MeshRoamingTravel.homeOptions(sources: sources).first { $0.id == "US:austin" })
+        func fix(_ latitude: Double, _ longitude: Double) -> CLLocation {
+            CLLocation(coordinate: .init(latitude: latitude, longitude: longitude), altitude: 0,
+                       horizontalAccuracy: 100, verticalAccuracy: -1, timestamp: Date())
+        }
+        let austin = fix(30.27, -97.74)
+        let houston = fix(29.76, -95.37)
+        let chicago = fix(41.88, -87.63)
+        let uncertain = CLLocation(
+            coordinate: chicago.coordinate, altitude: 0, horizontalAccuracy: 28_000,
+            verticalAccuracy: -1, timestamp: Date()
+        )
+        let travel = MeshRoamingTravel(defaults: defaults)
+        travel.setHome(home)
+
+        func check(_ location: CLLocation, on store: MeshRoamingTravel, canSuggest: Bool = true,
+                   host: String = AnalyzerSettings.defaultHost) {
+            store.evaluate(location, homeHost: host, sources: sources, canSuggest: canSuggest)
+        }
+
+        check(chicago, on: travel)
+        #expect(travel.suggestion == nil)
+        travel.isEnabled = true
+        check(austin, on: travel)
+        #expect(travel.suggestion == nil)
+        check(houston, on: travel)
+        #expect(travel.suggestion == nil)
+        check(uncertain, on: travel)
+        #expect(travel.suggestion == nil)
+        check(chicago, on: travel, host: "analyzer.comchan.net")
+        #expect(travel.suggestion?.sources.map(\.id) == ["chicagoland-mesh"])
+        travel.dismissSuggestion()
+
+        let reopened = MeshRoamingTravel(defaults: defaults)
+        check(chicago, on: reopened)
+        #expect(reopened.suggestion == nil)
+        check(austin, on: reopened)
+        check(chicago, on: reopened, canSuggest: false)
+        check(chicago, on: reopened)
+        #expect(reopened.suggestion == nil)
+        check(austin, on: reopened)
+        check(chicago, on: reopened)
+        #expect(reopened.suggestion?.area.id == "US:chicago")
+    }
+
+    @Test @MainActor func travelSuggestionCanRepeatOnceAfterFourDaysUnlessSourceWasTried() throws {
+        let suite = "RoamingReminder-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("CommunitySources/sources-v2.json"))
+        let sources = try JSONDecoder().decode(AnalyzerSourceRegistryDocument.self, from: data).sources
+        let home = try #require(MeshRoamingTravel.homeOptions(sources: sources).first { $0.id == "US:austin" })
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let fourDays: TimeInterval = 4 * 24 * 60 * 60
+
+        func check(_ travel: MeshRoamingTravel, atHome: Bool = false, elapsed: TimeInterval = 0) {
+            let location = CLLocation(
+                coordinate: atHome ? home.center.coordinate : .init(latitude: 41.88, longitude: -87.63),
+                altitude: 0, horizontalAccuracy: 100, verticalAccuracy: -1, timestamp: start
+            )
+            travel.evaluate(location, homeHost: AnalyzerSettings.defaultHost, sources: sources, canSuggest: true,
+                            now: start.addingTimeInterval(elapsed))
+        }
+
+        let travel = MeshRoamingTravel(defaults: defaults)
+        travel.isEnabled = true
+        travel.setHome(home)
+        check(travel)
+        #expect(travel.suggestion != nil)
+        travel.dismissSuggestion()
+
+        let reopened = MeshRoamingTravel(defaults: defaults)
+        check(reopened, elapsed: fourDays - 1)
+        #expect(reopened.suggestion == nil)
+        check(reopened, elapsed: fourDays)
+        #expect(reopened.suggestion?.area.id == "US:chicago")
+        reopened.dismissSuggestion()
+
+        let reopenedAgain = MeshRoamingTravel(defaults: defaults)
+        check(reopenedAgain, elapsed: fourDays * 3)
+        #expect(reopenedAgain.suggestion == nil)
+        check(reopenedAgain, atHome: true, elapsed: fourDays * 3)
+        check(reopenedAgain, elapsed: fourDays * 3 + 1)
+        #expect(reopenedAgain.suggestion != nil)
+        reopenedAgain.didBeginVisit()
+
+        let returned = MeshRoamingTravel(defaults: defaults)
+        check(returned, elapsed: fourDays * 4 + 2)
+        #expect(returned.suggestion == nil)
+    }
+
+    @Test @MainActor func roamingMatchesMetroAndStatewideCoverageAndSkipsSharedFeeds() throws {
+        let suite = "RoamingDirectory-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("CommunitySources/sources-v2.json"))
+        let sources = try JSONDecoder().decode(AnalyzerSourceRegistryDocument.self, from: data).sources
+        let options = MeshRoamingTravel.homeOptions(sources: sources)
+        let home = try #require(options.first { $0.id == "US:sacramento" })
+        let connecticut = try #require(options.first { $0.id == "US-CT" })
+        #expect(!options.contains { $0.id == "US-NJ" })
+        let travel = MeshRoamingTravel(defaults: defaults)
+        travel.isEnabled = true
+
+        func suggest(_ latitude: Double, _ longitude: Double, host: String = "custom.example",
+                     accuracy: Double = 100, homeArea: RoamingArea? = nil) -> [String] {
+            travel.setHome(homeArea ?? home)
+            let fix = CLLocation(coordinate: .init(latitude: latitude, longitude: longitude), altitude: 0,
+                                 horizontalAccuracy: accuracy, verticalAccuracy: -1, timestamp: Date())
+            travel.evaluate(fix, homeHost: host, sources: sources, canSuggest: true)
+            return travel.suggestion?.sources.map(\.id) ?? []
+        }
+
+        // An older metro entry, a custom home host, and a destination outside the U.S.
+        #expect(suggest(-23.50, -47.46) == ["mesh-sorocaba"])
+        // Home MeshTexas suppresses Comchan around Austin where its feed is shared.
+        #expect(suggest(30.27, -97.74, host: "analyzer.meshtexas.org").isEmpty)
+        // The coverage in Houston is still discoverable when the home source is unrelated.
+        #expect(suggest(29.76, -95.37) == ["meshtexas"])
+        // In western Connecticut, choose the original statewide feed over its aggregator.
+        #expect(suggest(41.80, -73.12) == ["ct-mesh"])
+        #expect(suggest(41.80, -73.12, host: "analyzer.newenglandme.sh").isEmpty)
+        #expect(suggest(41.80, -73.12, host: "analyzer.ctmesh.org").isEmpty)
+        #expect(suggest(41.80, -73.45) == ["ct-mesh"])
+        #expect(suggest(41.80, -73.45, accuracy: 10_000).isEmpty)
+        #expect(suggest(41.80, -73.12, homeArea: connecticut).isEmpty)
+        // Lehigh Valley's New Jersey listing does not imply statewide coverage.
+        #expect(suggest(40.22, -74.76).isEmpty)
     }
 
     @Test func onboardingRespectsCountryDefaultsAndSavedHosts() {
@@ -237,6 +379,25 @@ struct AnalyzerSourceLogoTests {
         let locale = Locale(identifier: language)
         #expect(AnalyzerSourcePickerScreen.sourceCountLabel(1, locale: locale, bundle: bundle) == one)
         #expect(AnalyzerSourcePickerScreen.sourceCountLabel(12, locale: locale, bundle: bundle) == many)
+    }
+
+    @Test @MainActor func chicagolandOpensOnItsCommunityWhenTheFeedHasDistantRegions() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("CommunitySources/sources-v2.json"))
+        let suite = "ChicagolandViewport-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(data, forKey: "cachedAnalyzerSourceRegistryTypedV2")
+        let registry = AnalyzerSourceRegistry(defaults: defaults)
+        let regions = RegionFilterStore(defaults: defaults)
+        regions.regions = ["ORD": "Chicago", "GLZ": "Gilze-Rijen", "LEJ": "Leipzig"]
+        let viewport = try #require(RegionCameraFraming.openingRegion(
+            regionFilter: regions, registry: registry, host: "corescope.chicagolandmesh.org"
+        ))
+
+        #expect(viewport.center.latitude == 41.839)
+        #expect(viewport.center.longitude == -87.752)
+        #expect(viewport.span.latitudeDelta < 1)
     }
 
     @Test func coloradoBeaconPublishesStatewideInitialViewport() throws {

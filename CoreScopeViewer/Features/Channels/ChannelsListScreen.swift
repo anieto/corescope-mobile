@@ -32,9 +32,9 @@ struct ChannelsListScreen: View {
     @State private var isFiltersPresented = false
     @State private var visibleServerChannels: [MeshChannel] = []
     @State private var visibleMonitoredChannels: [MeshChannel] = []
-    @State private var sourceFilter = ChannelSourceFilter.all
-    @State private var activityFilter = ChannelActivityFilter.all
-    @State private var sortOption = ChannelSortOption.recent
+    @AnalyzerPreference("channels.sourceFilter") private var sourceFilter = ChannelSourceFilter.all
+    @AnalyzerPreference("channels.activityFilter") private var activityFilter = ChannelActivityFilter.all
+    @AnalyzerPreference("channels.sortOption") private var sortOption = ChannelSortOption.recent
 
     var body: some View {
         let source = AnalyzerSettings.normalizedHost(settings.host)
@@ -551,7 +551,7 @@ struct ChannelsListScreen: View {
     }
 }
 
-private enum ChannelSourceFilter: String, CaseIterable, Identifiable {
+private enum ChannelSourceFilter: String, Codable, CaseIterable, Identifiable {
     case all
     case monitored
     case server
@@ -566,7 +566,7 @@ private enum ChannelSourceFilter: String, CaseIterable, Identifiable {
     }
 }
 
-private enum ChannelActivityFilter: String, CaseIterable, Identifiable {
+private enum ChannelActivityFilter: String, Codable, CaseIterable, Identifiable {
     case all
     case recent
 
@@ -579,7 +579,7 @@ private enum ChannelActivityFilter: String, CaseIterable, Identifiable {
     }
 }
 
-private enum ChannelSortOption: String, CaseIterable, Identifiable {
+private enum ChannelSortOption: String, Codable, CaseIterable, Identifiable {
     case recent
     case messageCount
     case name

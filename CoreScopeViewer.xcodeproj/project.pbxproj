@@ -67,7 +67,6 @@
 		311D6C7B307BB9EE00E2EB70 /* BeaconPacketReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 311D6C7A307BB9EE00E2EB70 /* BeaconPacketReader.swift */; };
 		311D6C7D307BBA6500E2EB70 /* BeaconAPITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 311D6C7C307BBA6500E2EB70 /* BeaconAPITests.swift */; };
 		311D6C7F307C422300E2EB70 /* BeaconNodeReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 311D6C7E307C422300E2EB70 /* BeaconNodeReader.swift */; };
-		AB4A94D6B9C74CA8881BF707 /* BeaconRecordedRoutes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 617B70B382964E33A5D51020 /* BeaconRecordedRoutes.swift */; };
 		311D6C81307C431200E2EB70 /* BeaconObserverReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 311D6C80307C431200E2EB70 /* BeaconObserverReader.swift */; };
 		311D6C83307C43EC00E2EB70 /* BeaconRegionReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 311D6C82307C43EC00E2EB70 /* BeaconRegionReader.swift */; };
 		311D6C85307C44E700E2EB70 /* BeaconLiveProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 311D6C84307C44E700E2EB70 /* BeaconLiveProtocol.swift */; };
@@ -235,6 +234,7 @@
 		9708A384DFD6098C324B6AFC /* SavedPlansImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0195932AD8CB6FB9E0F2AB1D /* SavedPlansImportTests.swift */; };
 		991103E1F7308562934622AD /* AboutScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37795BF9DC79999D3E6DE8A3 /* AboutScreen.swift */; };
 		998DB8FA456B0D9B58F22CE4 /* CrossPlatformPackageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF401AADC0716FF705F28FB1 /* CrossPlatformPackageTests.swift */; };
+		9D80BDE09D6D4701B4B82C28 /* BeaconRecordedRoutesSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51804BA227F749828C6DD8BD /* BeaconRecordedRoutesSection.swift */; };
 		9F4984DB52D93C036F83D496 /* ReadableColor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B296BB4A0028909CEC54B69 /* ReadableColor.swift */; };
 		A062762334B67CCF1DBD2BF2 /* MapScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BD272A0CF4993A57B4A1C6D /* MapScreen.swift */; };
 		A1B2C3D4E5F6A7B8C9D0E1F2 /* WhatsNew.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C3D4E5F6A7B8C9D0E1F2A3 /* WhatsNew.swift */; };
@@ -256,9 +256,12 @@
 		A1C0DEAA000000000000000B /* MeshBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31DFA801308F9D3400B8C681 /* MeshBackground.swift */; };
 		A1C0DEAA000000000000000C /* AppearanceSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78E6E9CACE3528A4828C2A2D /* AppearanceSettings.swift */; };
 		A3B4C5D6E7F8A9B0C1D2E3F4 /* PortableContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4C5D6E7F8A9B0C1D2E3F4A5 /* PortableContractTests.swift */; };
+		A721398B667843B997EAAC16 /* MeshRoamingTravel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A721398B667843B997EAAC15 /* MeshRoamingTravel.swift */; };
+		A721398B667843B997EAAC18 /* shared/analyzer-sources/us-state-boundaries.json in Resources */ = {isa = PBXBuildFile; fileRef = A721398B667843B997EAAC17 /* shared/analyzer-sources/us-state-boundaries.json */; };
 		A742196194F327F868B0E61C /* AirportCoordinatesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9E15F4B47442CF9835AEE3F /* AirportCoordinatesTests.swift */; };
 		A87541B8BA5D958D2EC28C3C /* AirportCoordinates.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71D44F141D6D7A6202DA9B66 /* AirportCoordinates.swift */; };
 		A9B0C1D2E3F4A5B6C7D8E9F0 /* SavedPlansTestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0C1D2E3F4A5B6C7D8E9F0A1 /* SavedPlansTestSupport.swift */; };
+		AB4A94D6B9C74CA8881BF707 /* BeaconRecordedRoutes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 617B70B382964E33A5D51020 /* BeaconRecordedRoutes.swift */; };
 		AC37D71E4C9943229A34B498 /* StudyDraftAutosave.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88A174E7580447ED8548FA06 /* StudyDraftAutosave.swift */; };
 		ACBA05674E6F7E851685EB56 /* LiveFeedService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A62096554B0D06BB184965F9 /* LiveFeedService.swift */; };
 		B2894ACD708E45B661A41E4A /* PacketReplayStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EA14BD4E3A32FA9B63B54B0 /* PacketReplayStore.swift */; };
@@ -284,7 +287,6 @@
 		DA62BCB6C18DFED45D3A8A68 /* SavedPlansPackageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26F53FC96C7EEBF97039323C /* SavedPlansPackageTests.swift */; };
 		DAAB4861A12F70E15A9DBA56 /* PacketFeedCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB52868AE176502884D9781C /* PacketFeedCache.swift */; };
 		DB22D3F08439100648510953 /* NodeDetailScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CE357DF8B6328C61A2E23E4 /* NodeDetailScreen.swift */; };
-		9D80BDE09D6D4701B4B82C28 /* BeaconRecordedRoutesSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51804BA227F749828C6DD8BD /* BeaconRecordedRoutesSection.swift */; };
 		DB80D27514CDA4369FBCEA12 /* NodeCheckLiveTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97E7E9BED57E2FAB3A1D0FBE /* NodeCheckLiveTest.swift */; };
 		DB9DEC9ABF59879D2D850970 /* AppFont.swift in Sources */ = {isa = PBXBuildFile; fileRef = E583994A85C1799754185206 /* AppFont.swift */; };
 		DB9F44BFCC24A15FC2881340 /* LearnButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF13FD215F4B08F58FE9D5B0 /* LearnButton.swift */; };
@@ -353,7 +355,6 @@
 		29E28B950F28EA62CB22D383 /* DataLoadStatusView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataLoadStatusView.swift; sourceTree = "<group>"; };
 		2B296BB4A0028909CEC54B69 /* ReadableColor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadableColor.swift; sourceTree = "<group>"; };
 		2CE357DF8B6328C61A2E23E4 /* NodeDetailScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NodeDetailScreen.swift; sourceTree = "<group>"; };
-		51804BA227F749828C6DD8BD /* BeaconRecordedRoutesSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeaconRecordedRoutesSection.swift; sourceTree = "<group>"; };
 		2E1E309A8A435B7E5A61ADE9 /* MapLocationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapLocationManager.swift; sourceTree = "<group>"; };
 		2E2EC00A7A3C4F94ADBB0C1F /* PortableCoverageResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortableCoverageResult.swift; sourceTree = "<group>"; };
 		2E4B452149BEAF7E22ED8F50 /* MyNodesPrototype.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyNodesPrototype.swift; sourceTree = "<group>"; };
@@ -398,7 +399,6 @@
 		311D6C7A307BB9EE00E2EB70 /* BeaconPacketReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeaconPacketReader.swift; sourceTree = "<group>"; };
 		311D6C7C307BBA6500E2EB70 /* BeaconAPITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeaconAPITests.swift; sourceTree = "<group>"; };
 		311D6C7E307C422300E2EB70 /* BeaconNodeReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeaconNodeReader.swift; sourceTree = "<group>"; };
-		617B70B382964E33A5D51020 /* BeaconRecordedRoutes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeaconRecordedRoutes.swift; sourceTree = "<group>"; };
 		311D6C80307C431200E2EB70 /* BeaconObserverReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeaconObserverReader.swift; sourceTree = "<group>"; };
 		311D6C82307C43EC00E2EB70 /* BeaconRegionReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeaconRegionReader.swift; sourceTree = "<group>"; };
 		311D6C84307C44E700E2EB70 /* BeaconLiveProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeaconLiveProtocol.swift; sourceTree = "<group>"; };
@@ -546,9 +546,11 @@
 		4BA4982D8889A079D6CEBCB9 /* AnalyzerSourcePicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyzerSourcePicker.swift; sourceTree = "<group>"; };
 		4C9B9243A3286306042C94FD /* glossary.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = glossary.json; sourceTree = "<group>"; };
 		4E7320B1D9D6A2930636717B /* ObserverDetailScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ObserverDetailScreen.swift; sourceTree = "<group>"; };
+		51804BA227F749828C6DD8BD /* BeaconRecordedRoutesSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeaconRecordedRoutesSection.swift; sourceTree = "<group>"; };
 		5394A1ABEC13641DD68ADB69 /* Node.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Node.swift; sourceTree = "<group>"; };
 		56D774144710835E31B1A30E /* iata-airports.csv */ = {isa = PBXFileReference; lastKnownFileType = text; path = "iata-airports.csv"; sourceTree = "<group>"; };
 		5F9C0278E7AB4733A03A5413 /* StudyDraftStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudyDraftStore.swift; sourceTree = "<group>"; };
+		617B70B382964E33A5D51020 /* BeaconRecordedRoutes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeaconRecordedRoutes.swift; sourceTree = "<group>"; };
 		621C627F16D23FB39B9EBE5C /* SavedPlansPackage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedPlansPackage.swift; sourceTree = "<group>"; };
 		676EB2594CA764CE13BDDE59 /* Observer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Observer.swift; sourceTree = "<group>"; };
 		67D9408C0C51499A88CABE00 /* StagingPush.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StagingPush.swift; sourceTree = "<group>"; };
@@ -590,6 +592,8 @@
 		A1C0DEAA0000000000000001 /* shared/widget/MyNodesWidgetCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = shared/widget/MyNodesWidgetCatalog.swift; sourceTree = SOURCE_ROOT; };
 		A1C0DEAA000000000000000A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		A62096554B0D06BB184965F9 /* LiveFeedService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveFeedService.swift; sourceTree = "<group>"; };
+		A721398B667843B997EAAC15 /* MeshRoamingTravel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeshRoamingTravel.swift; sourceTree = "<group>"; };
+		A721398B667843B997EAAC17 /* shared/analyzer-sources/us-state-boundaries.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "shared/analyzer-sources/us-state-boundaries.json"; sourceTree = SOURCE_ROOT; };
 		A9AFF0E38F9E8C2C60829E93 /* OnboardingScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingScreen.swift; sourceTree = "<group>"; };
 		AB52868AE176502884D9781C /* PacketFeedCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PacketFeedCache.swift; sourceTree = "<group>"; };
 		ADCAFF1DCB55B911F5AFFC20 /* ObserverRegionLookup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ObserverRegionLookup.swift; sourceTree = "<group>"; };
@@ -925,6 +929,7 @@
 			isa = PBXGroup;
 			children = (
 				31E24AAC307DB13E00C096A7 /* sources-v2.json */,
+				A721398B667843B997EAAC17 /* shared/analyzer-sources/us-state-boundaries.json */,
 				D05C0BE10000000000000002 /* shared/analyzer-sources/texas-boundary.json */,
 				6EDB07FE4BF732F4BA52606B /* Assets.xcassets */,
 				56D774144710835E31B1A30E /* iata-airports.csv */,
@@ -1057,6 +1062,7 @@
 		E7B16BFA479D5C9A9CB0C62A /* Networking */ = {
 			isa = PBXGroup;
 			children = (
+				A721398B667843B997EAAC15 /* MeshRoamingTravel.swift */,
 				3E45D252950987721EF3D106 /* AnalyzerSettings.swift */,
 				71D44F141D6D7A6202DA9B66 /* AirportCoordinates.swift */,
 				E4ABA4E1CD390396A7DC9A33 /* AnalyzerSourceRegistry.swift */,
@@ -1267,6 +1273,7 @@
 			files = (
 				F18120000000000000000004 /* shared/rf-engine/licenses/kp1812.txt in Resources */,
 				31E24AAD307DB13E00C096A7 /* sources-v2.json in Resources */,
+				A721398B667843B997EAAC18 /* shared/analyzer-sources/us-state-boundaries.json in Resources */,
 				D05C0BE10000000000000001 /* shared/analyzer-sources/texas-boundary.json in Resources */,
 				2C1CCC5A4340804F13F8D110 /* Assets.xcassets in Resources */,
 				5141EA96414E3418A01575B2 /* PrivacyInfo.xcprivacy in Resources */,
@@ -1400,6 +1407,7 @@
 				31E005503098DFF500178350 /* CoverageTerrainDiskCache.swift in Sources */,
 				311510AA3083DDFB00199D51 /* MyNodesSnapshotStore.swift in Sources */,
 				6A8C5BB6EED7A1F412DCCA73 /* AnalyzerConfig.swift in Sources */,
+				A721398B667843B997EAAC16 /* MeshRoamingTravel.swift in Sources */,
 				22E6EDC06317772F4D948AC2 /* AnalyzerSettings.swift in Sources */,
 				31399AC730A0046F000519FF /* CoverageResultsView.swift in Sources */,
 				31E00584309A524400178350 /* CoverageGridPreflight.swift in Sources */,
@@ -1605,7 +1613,7 @@
 				CODE_SIGN_ENTITLEMENTS = CoreScopeViewer/NodeScopeStaging.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_TEAM = CW335GEDYX;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = CoreScopeViewer/Info.plist;
@@ -1614,7 +1622,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "NodeVision uses the camera to show the direction of nearby mesh nodes.";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Your location helps center maps, sort analyzer sources by distance, and guide you in Field Tools and NodeVision while you use the app.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Your location helps center maps, sort analyzer sources, suggest local sources when you opt into Mesh Roaming, and guide you in Field Tools and NodeVision.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
 				INFOPLIST_KEY_UIRequiresFullScreen = NO;
@@ -1833,7 +1841,7 @@
 				CODE_SIGN_ENTITLEMENTS = CoreScopeViewer/NodeScopeProduction.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_TEAM = CW335GEDYX;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = CoreScopeViewer/Info.plist;
@@ -1842,7 +1850,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "NodeVision uses the camera to show the direction of nearby mesh nodes.";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Your location helps center maps, sort analyzer sources by distance, and guide you in Field Tools and NodeVision while you use the app.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Your location helps center maps, sort analyzer sources, suggest local sources when you opt into Mesh Roaming, and guide you in Field Tools and NodeVision.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
 				INFOPLIST_KEY_UIRequiresFullScreen = NO;

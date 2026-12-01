@@ -40,6 +40,7 @@ struct WhatsNewItem: Decodable, Identifiable {
         case "drafts": "doc.badge.clock"
         case "notifications": "bell"
         case "nodeVision": "camera"
+        case "meshRoaming": "location.circle"
         default: "sparkles"
         }
     }

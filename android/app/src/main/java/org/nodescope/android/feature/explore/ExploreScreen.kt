@@ -259,7 +259,9 @@ fun ExploreScreen(model: ExploreViewModel?, host: String, snapshot: AnalyzerSnap
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FavoritesScreen(model: ExploreViewModel?, host: String, snapshot: AnalyzerSnapshot?, library: NodeLibrary,
-                    actions: ExploreActions, sourceName: String? = null) {
+                    actions: ExploreActions, sourceName: String? = null, otherSourceNames: Map<String, String> = emptyMap()) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val otherFavorites = remember(context, host) { NodeLibrary.favoritesFromOtherSources(context, host) }
     val isBeacon = org.nodescope.android.core.design.LocalBeaconSource.current
     val state = model?.nodes?.state?.collectAsStateWithLifecycle()?.value
     val nodes = state?.valueFor(host) ?: snapshot?.nodes.orEmpty()
@@ -295,7 +297,7 @@ fun FavoritesScreen(model: ExploreViewModel?, host: String, snapshot: AnalyzerSn
                 }
             }
         }
-        if (favorites.isEmpty()) item {
+        if (favorites.isEmpty() && otherFavorites.isEmpty()) item {
             EmptyState(Icons.Outlined.StarBorder, stringResource(R.string.explore_no_favorites_yet), stringResource(R.string.explore_add_a_node_here_or_save_observers_and))
         }
         favoriteSections.forEach { (kind, title) ->
@@ -322,6 +324,21 @@ fun FavoritesScreen(model: ExploreViewModel?, host: String, snapshot: AnalyzerSn
                                 }
                             }
                         })
+                }
+            }
+        }
+        if (otherFavorites.isNotEmpty()) {
+            item { SectionLabel(stringResource(R.string.roaming_favorites_elsewhere)) }
+            otherFavorites.forEach { (source, items) ->
+                val name = otherSourceNames[source] ?: source
+                item(key = "other-source-$source") {
+                    Text(name, fontFamily = MonaspaceNeon, style = MaterialTheme.typography.titleSmall)
+                }
+                items(items, key = { "other-$source-${it.key}" }) { item ->
+                    Card(Modifier.fillMaxWidth(), colors = meshCardColors()) {
+                        Text(item.title, Modifier.padding(12.dp), fontFamily = MonaspaceNeon,
+                            style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
             }
         }
