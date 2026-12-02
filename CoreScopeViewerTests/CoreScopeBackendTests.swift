@@ -367,15 +367,15 @@ struct CoreScopeBackendTests {
 
     @Test @MainActor
     func liveChannelMatchesNameFirstAndHashOnlyWithoutName() throws {
-        let channel = MeshChannel(hash: "ab", name: "#team", lastMessage: nil, lastSender: nil,
+        let channel = MeshChannel(hash: "ab", name: "Team", lastMessage: nil, lastSender: nil,
                                   messageCount: nil, lastActivity: .now)
         func matches(_ payload: String) throws -> Bool {
             let json = #"{"type":"packet","data":{"id":1,"decoded":{"header":{"payloadType":5},"payload":"# + payload + "}}}"
             let event = try JSONDecoder().decode(LiveEnvelope.self, from: Data(json.utf8))
             return ChannelDetailScreen.isPossiblyChannelRelevant(event, channel: channel)
         }
-        #expect(try matches(##"{"channel":"#team","channelHash":172}"##))
-        #expect(try !matches(##"{"channel":"#other","channelHash":171}"##))
+        #expect(try matches(##"{"channel":"Team","channelHash":172}"##))
+        #expect(try !matches(##"{"channel":"Other","channelHash":171}"##))
         #expect(try matches(#"{"channelHash":171}"#))
         #expect(try !matches(#"{"channelHash":172}"#))
     }
@@ -508,7 +508,8 @@ struct CoreScopeBackendTests {
         configuration.httpAdditionalHeaders = [
             "X-Fixture-Target": "https://backend.invalid" + target,
             "X-Fixture-Status": String(status),
-            "X-Fixture-Body": body
+            // Header values must be single-line, even when the fixture JSON spans lines.
+            "X-Fixture-Body": Data(body.utf8).base64EncodedString()
         ]
         return URLSession(configuration: configuration)
     }
@@ -789,6 +790,8 @@ private final class BackendFixtureProtocol: URLProtocol, @unchecked Sendable {
         guard let url = request.url,
               url.absoluteString == request.value(forHTTPHeaderField: "X-Fixture-Target"),
               let status = request.value(forHTTPHeaderField: "X-Fixture-Status").flatMap(Int.init),
+              let encodedBody = request.value(forHTTPHeaderField: "X-Fixture-Body"),
+              let body = Data(base64Encoded: encodedBody),
               let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)
         else {
             client?.urlProtocol(self, didFailWithError: URLError(.badURL))
@@ -797,9 +800,8 @@ private final class BackendFixtureProtocol: URLProtocol, @unchecked Sendable {
         if url.path.contains("/open-once-"), let query = url.query {
             Self.requestLock.withLock { Self.openPages[url.path + "?" + query, default: 0] += 1 }
         }
-        let body = request.value(forHTTPHeaderField: "X-Fixture-Body") ?? "{}"
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(body.utf8))
+        client?.urlProtocol(self, didLoad: body)
         client?.urlProtocolDidFinishLoading(self)
     }
 
