@@ -493,7 +493,8 @@ struct NodeVisionScreen: View {
                                 }
                                 .buttonStyle(.borderedProminent)
                                 .tint(NodeScopeStyle.signal)
-                                .padding(.horizontal, max(16, insets.leading, insets.trailing))
+                                .padding(.leading, max(16, insets.leading))
+                                .padding(.trailing, max(8, insets.trailing))
                                 .padding(.bottom, 6)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             }
@@ -561,11 +562,13 @@ struct NodeVisionScreen: View {
                                     Text("Camera unavailable. You can still browse Nearby.")
                                         .font(.subheadline).padding(8)
                                         .background { overlaySurface(RoundedRectangle(cornerRadius: 10)) }
+                                        .padding(.bottom, 8)
                                 }
                                 if location.status == .denied {
                                     Text("Location access is needed to find nearby nodes.")
                                         .font(.subheadline).padding(8)
                                         .background { overlaySurface(RoundedRectangle(cornerRadius: 10)) }
+                                        .padding(.bottom, 8)
                                 }
                             }
                             if let inspectedNode, isDiscovery {
