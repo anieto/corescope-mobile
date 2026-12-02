@@ -1,10 +1,20 @@
 import Foundation
+import MapKit
 import simd
 import Testing
 @testable import CoreScopeViewer
 
 /// Mirrors Android's `FieldGeometryTest` and the canonical geometry-v1 fixture.
 struct FieldGeometryTests {
+    @Test func linkRouteUsesViewportWhenInitialMapProjectionIsUnavailable() {
+        let rect = MKMapRect(x: 0, y: 0, width: 1_600, height: 900)
+        let viewport = CGSize(width: 400, height: 600)
+        #expect(LinkRouteView(visible: rect, viewport: viewport, projectedScale: nil)?.mapPointsPerPoint == 4)
+        #expect(LinkRouteView(visible: rect, viewport: viewport, projectedScale: .nan)?.mapPointsPerPoint == 4)
+        #expect(LinkRouteView(visible: rect, viewport: viewport, projectedScale: 5)?.mapPointsPerPoint == 5)
+        #expect(LinkRouteView(visible: rect, viewport: .zero, projectedScale: nil) == nil)
+    }
+
     @Test func nodeVisionRegionPromptFollowsTheCameraHeading() {
         let north = [0.0, 10, 350]
         let outside = [180.0, 200, 359]

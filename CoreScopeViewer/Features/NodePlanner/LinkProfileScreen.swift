@@ -398,7 +398,13 @@ private struct LinkProfilePersistentMap: View {
     @State private var position: MapCameraPosition = .automatic
     @State private var hasFramedRegion = false
     /// Where the camera last settled, for laying out the route's dashes.
-    @State private var routeView: LinkRouteView?
+    @State private var settledRouteRect: MKMapRect?
+    @State private var settledRouteScale: Double?
+
+    private var routeView: LinkRouteView? {
+        let rect = settledRouteRect ?? position.rect ?? endpointMapRect
+        return rect.flatMap { LinkRouteView(visible: $0, viewport: mapSize, projectedScale: settledRouteScale) }
+    }
     /// A tapped A or B marker, turned straight into its menu.
     @State private var selectedPin: LinkProfileEndpoint?
     @State private var menu: LinkProfileMapMenu?
@@ -435,19 +441,19 @@ private struct LinkProfilePersistentMap: View {
                         .tint(LinkProfileEndpoint.pointB.color)
                         .tag(LinkProfileEndpoint.pointB)
                 }
-                if let result = model.result {
-                    analyzedRoute(result)
-                } else if let pointA = model.coordinateA, let pointB = model.coordinateB {
-                    // A thin solid line until the analysis colours it, so dashes always mean a result.
-                    MapPolyline(coordinates: [pointA, pointB])
-                        .stroke(.black.opacity(0.25), style: StrokeStyle(lineWidth: 4.5, lineCap: .round))
-                        .mapOverlayLevel(level: .aboveLabels)
+                if model.result == nil, let pointA = model.coordinateA, let pointB = model.coordinateB {
+                    // A thin solid line until the analysis colors it.
                     MapPolyline(coordinates: [pointA, pointB])
                         .stroke(NodeScopeStyle.signal.opacity(0.85), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                         .mapOverlayLevel(level: .aboveLabels)
                 }
             }
             .mapStyle(mapDisplayStyle.realisticStyle)
+            .overlay {
+                if let result = model.result {
+                    analyzedRoute(result, proxy: proxy)
+                }
+            }
             .mapControls {
                 MapScaleView()
             }
@@ -473,7 +479,10 @@ private struct LinkProfilePersistentMap: View {
                 isHolding = false
                 holdEndedAt = .now
             })
-            .onGeometryChange(for: CGSize.self) { $0.size } action: { mapSize = $0 }
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
+                mapSize = size
+                settledRouteScale = nil
+            }
             .onChange(of: selectedPin) { _, endpoint in
                 guard let endpoint else { return }
                 selectedPin = nil
@@ -539,11 +548,19 @@ private struct LinkProfilePersistentMap: View {
                 // Not the opening automatic view of every node: a layout that settles just after
                 // the screen opens would then carry that on instead of framing the region.
                 if hasFramedRegion { model.lastCamera = context.camera }
-                guard let point = proxy.convert(context.camera.centerCoordinate, to: .local),
-                      let east = proxy.convert(CGPoint(x: point.x + 100, y: point.y), from: .local) else { return }
-                let center = MKMapPoint(context.camera.centerCoordinate)
-                let scale = hypot(MKMapPoint(east).x - center.x, MKMapPoint(east).y - center.y) / 100
-                routeView = scale > 0 ? LinkRouteView(visible: context.rect, mapPointsPerPoint: scale) : nil
+            }
+            .onMapCameraChange(frequency: .continuous) { context in
+                settledRouteRect = context.rect
+                let screenCenter = CGPoint(x: mapSize.width / 2, y: mapSize.height / 2)
+                let sampleWidth = min(100, mapSize.width / 4)
+                if sampleWidth > 0, let center = proxy.convert(screenCenter, from: .local),
+                   let east = proxy.convert(CGPoint(x: screenCenter.x + sampleWidth, y: screenCenter.y), from: .local) {
+                    let a = MKMapPoint(center)
+                    let b = MKMapPoint(east)
+                    settledRouteScale = hypot(b.x - a.x, b.y - a.y) / sampleWidth
+                } else {
+                    settledRouteScale = nil
+                }
             }
         }
         .mapScope(mapScope)
@@ -574,25 +591,30 @@ private struct LinkProfilePersistentMap: View {
         }
     }
 
-    /// Rounded dashes coloured by clearance, each on a dark halo of the same shape. MapKit's own
-    /// dash pattern came out larger than asked and its phase couldn't line stretches up, so each
-    /// dash is a short line laid out for where the camera last settled; until it has settled, the
-    /// route is solid. Like the A–B line, it is drawn above the map's labels.
-    @MapContentBuilder
-    private func analyzedRoute(_ result: NodePlannerLinkAnalysis) -> some MapContent {
-        let route = LinkRouteDash.route(result: result, view: routeView)
-        // Wide enough to take in the halo's round ends and edges, with room to spare.
-        let padding = (routeView?.mapPointsPerPoint ?? 0) * 8
-        ForEach(route.halos) { halo in
-            MapPolyline(LinkRoutePolyline.make(halo.coordinates, padding: padding))
-                .stroke(.black.opacity(0.4), style: StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round))
-                .mapOverlayLevel(level: .aboveLabels)
+    /// Draw the outline and clearance color in a single compositing pass, tied to the map camera.
+    private func analyzedRoute(_ result: NodePlannerLinkAnalysis, proxy: MapProxy) -> some View {
+        let strokes = LinkRouteDash.route(result: result, view: routeView).compactMap { piece -> (Path, LinkRouteDash.Piece)? in
+            guard let start = proxy.convert(piece.coordinates[0], to: .local),
+                  let end = proxy.convert(piece.coordinates[1], to: .local),
+                  start.x.isFinite, start.y.isFinite, end.x.isFinite, end.y.isFinite else { return nil }
+            var path = Path()
+            path.move(to: start)
+            path.addLine(to: end)
+            return (path, piece)
         }
-        ForEach(route.fills) { fill in
-            MapPolyline(LinkRoutePolyline.make(fill.coordinates, padding: padding))
-                .stroke(fill.clearance.color, style: StrokeStyle(lineWidth: 4, lineCap: fill.round ? .round : .butt, lineJoin: .round))
-                .mapOverlayLevel(level: .aboveLabels)
+        return Canvas { context, _ in
+            for (path, piece) in strokes {
+                context.stroke(path, with: .color(piece.outlineColor),
+                               style: StrokeStyle(lineWidth: 6, lineCap: piece.round ? .round : .butt))
+            }
+            for (path, piece) in strokes {
+                context.stroke(path, with: .color(piece.clearance.color),
+                               style: StrokeStyle(lineWidth: 4, lineCap: piece.round ? .round : .butt))
+            }
         }
+        .clipped()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     /// Both endpoints while no endpoint is being chosen; a change of this pair re-fits the map.
@@ -603,20 +625,26 @@ private struct LinkProfilePersistentMap: View {
 
     /// Frames A and B with room around them, more above for the prompt, legend and pins. The map
     /// already keeps its camera inside the safe area, so the compact results panel needs nothing extra.
-    private func fitEndpoints() {
-        guard let pointA = model.coordinateA, let pointB = model.coordinateB else { return }
+    private var endpointMapRect: MKMapRect? {
+        guard let pointA = model.coordinateA, let pointB = model.coordinateB else { return nil }
         let a = MKMapPoint(pointA)
         let b = MKMapPoint(pointB)
         // No tighter than about 400 m across, so two close points do not zoom to street level.
         let minimum = 400 * MKMapPointsPerMeterAtLatitude((pointA.latitude + pointB.latitude) / 2)
         let width = max(abs(a.x - b.x), minimum)
         let height = max(abs(a.y - b.y), minimum)
-        let rect = MKMapRect(
+        return MKMapRect(
             x: min(a.x, b.x) - (width - abs(a.x - b.x)) / 2 - width * 0.2,
             y: min(a.y, b.y) - (height - abs(a.y - b.y)) / 2 - height * 0.45,
             width: width * 1.4,
             height: height * 1.65
         )
+    }
+
+    private func fitEndpoints() {
+        guard let rect = endpointMapRect else { return }
+        settledRouteRect = nil
+        settledRouteScale = nil
         hasFramedRegion = true
         withAnimation(.easeInOut) { position = .rect(rect) }
     }
@@ -2271,31 +2299,25 @@ extension NodePlannerPathClearance {
     }
 }
 
-/// A polyline whose bounds reach past its points. MapKit draws an overlay only in the map tiles
-/// its bounds touch, so a short dash lying near a tile's edge lost the part of its stroke that
-/// crossed into the next tile; padded bounds take that tile in too.
-private final class LinkRoutePolyline: MKPolyline {
-    private var padding = 0.0
-
-    static func make(_ coordinates: [CLLocationCoordinate2D], padding: Double) -> LinkRoutePolyline {
-        let polyline = LinkRoutePolyline(coordinates: coordinates, count: coordinates.count)
-        polyline.padding = padding
-        return polyline
-    }
-
-    override var boundingMapRect: MKMapRect {
-        super.boundingMapRect.insetBy(dx: -padding, dy: -padding)
-    }
-}
-
 /// The visible map and its scale when the camera last settled.
-private struct LinkRouteView {
+struct LinkRouteView {
     let visible: MKMapRect
     let mapPointsPerPoint: Double
+
+    init?(visible: MKMapRect, viewport: CGSize, projectedScale: Double?) {
+        guard visible.width.isFinite, visible.height.isFinite,
+              visible.width > 0, visible.height > 0,
+              viewport.width > 0, viewport.height > 0 else { return nil }
+        let fallback = max(visible.width / viewport.width, visible.height / viewport.height)
+        let scale = projectedScale.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? fallback
+        guard scale.isFinite, scale > 0 else { return nil }
+        self.visible = visible
+        mapPointsPerPoint = scale
+    }
 }
 
 /// The analyzed route's dashes, as on Android: 8 pt pills with 5 pt gaps on the 4 pt line, on
-/// 7 pt halos. Each dash is its own line with round ends, so the line between them is the pill
+/// the map. Each dash is its own line with round ends, so the line between them is the pill
 /// less the width. (Filled pill shapes were tried: MapKit simplifies small shapes, so their round
 /// ends came out as hexagons.)
 private enum LinkRouteDash {
@@ -2306,15 +2328,32 @@ private enum LinkRouteDash {
     static let shortestDashed = 80.0
 
     struct Piece: Identifiable {
-        let id: Int
+        struct ID: Hashable {
+            let startLatitude: Double
+            let startLongitude: Double
+            let endLatitude: Double
+            let endLongitude: Double
+            let clearance: NodePlannerPathClearance
+            let round: Bool
+        }
+
         let coordinates: [CLLocationCoordinate2D]
         let clearance: NodePlannerPathClearance
-        var round = true
-    }
+        let round: Bool
 
-    struct Route {
-        var halos: [Piece] = []
-        var fills: [Piece] = []
+        var outlineColor: Color {
+            switch clearance {
+            case .clear: Color(red: 0.05, green: 0.40, blue: 0.18)
+            case .marginal: Color(red: 0.61, green: 0.30, blue: 0.04)
+            case .obstructed: Color(red: 0.61, green: 0.13, blue: 0.19)
+            }
+        }
+
+        var id: ID {
+            ID(startLatitude: coordinates[0].latitude, startLongitude: coordinates[0].longitude,
+               endLatitude: coordinates[1].latitude, endLongitude: coordinates[1].longitude,
+               clearance: clearance, round: round)
+        }
     }
 
     /// Dashes within half a screen of the view, counted from A so they stay put as the camera
@@ -2322,9 +2361,9 @@ private enum LinkRouteDash {
     /// sample's index gives its fraction of the way from A to B. A dash that spans a colour change
     /// is split there with square inner ends, its outer ends rounded by a dot of the line's width,
     /// so it reads as one pill. A stretch shorter than a gap still shows, as a dot at its middle.
-    static func route(result: NodePlannerLinkAnalysis, view: LinkRouteView?) -> Route {
+    static func route(result: NodePlannerLinkAnalysis, view: LinkRouteView?) -> [Piece] {
         let samples = result.terrain.samples
-        guard let first = samples.first, let last = samples.last, samples.count > 1 else { return Route() }
+        guard let first = samples.first, let last = samples.last, samples.count > 1 else { return [] }
         let a = MKMapPoint(first.mapCoordinate)
         let b = MKMapPoint(last.mapCoordinate)
         func coordinate(_ fraction: Double) -> CLLocationCoordinate2D {
@@ -2333,16 +2372,14 @@ private enum LinkRouteDash {
         let stretches = result.clearanceStretches.map {
             (from: Double($0.startIndex) / Double(samples.count - 1), to: Double($0.endIndex) / Double(samples.count - 1), clearance: $0.clearance)
         }
-        var route = Route()
-        func halo(_ from: Double, _ to: Double, _ clearance: NodePlannerPathClearance) {
-            route.halos.append(Piece(id: route.halos.count, coordinates: [coordinate(from), coordinate(to)], clearance: clearance))
-        }
+        var route: [Piece] = []
+        var seen: Set<Piece.ID> = []
         func fill(_ from: Double, _ to: Double, _ clearance: NodePlannerPathClearance, round: Bool = true) {
-            route.fills.append(Piece(id: route.fills.count, coordinates: [coordinate(from), coordinate(to)], clearance: clearance, round: round))
+            let piece = Piece(coordinates: [coordinate(from), coordinate(to)], clearance: clearance, round: round)
+            if seen.insert(piece.id).inserted { route.append(piece) }
         }
         guard let view, let dashes = dashes(from: a, to: b, view: view) else {
             for stretch in stretches {
-                halo(stretch.from, stretch.to, stretch.clearance)
                 fill(stretch.from, stretch.to, stretch.clearance)
             }
             return route
@@ -2353,7 +2390,6 @@ private enum LinkRouteDash {
         for (start, end) in dashes {
             let parts = stretches.filter { min(end, $0.to) > max(start, $0.from) }
             guard let firstPart = parts.first, let lastPart = parts.last else { continue }
-            halo(start, end, firstPart.clearance)
             guard parts.count > 1 else {
                 fill(start, end, firstPart.clearance)
                 continue
@@ -2367,7 +2403,6 @@ private enum LinkRouteDash {
             for stretch in stretches where stretch.to > stretch.from
                 && !dashes.contains(where: { min($0.1, stretch.to) > max($0.0, stretch.from) }) {
                 let middle = (stretch.from + stretch.to) / 2
-                halo(middle - half, middle + half, stretch.clearance)
                 fill(middle - half, middle + half, stretch.clearance)
             }
         }
