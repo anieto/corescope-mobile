@@ -2153,4 +2153,6 @@
     <string name="roaming_save_studies">Save your studies before switching analyzers.</string>
     <string name="roaming_visit_failed">Couldn’t connect to the visiting analyzer. Try again.</string>
     <string name="roaming_favorites_elsewhere">Favorites from other sources</string>
+    <string name="push_channel_not_heard">Watched nodes: Not heard</string>
+    <string name="push_channel_heard_again">Watched nodes: Heard again</string>
 </resources>

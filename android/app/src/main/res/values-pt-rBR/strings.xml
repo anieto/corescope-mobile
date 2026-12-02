@@ -2167,4 +2167,6 @@
     <string name="roaming_save_studies">Salve seus estudos antes de trocar de analisador.</string>
     <string name="roaming_visit_failed">Não foi possível conectar ao analisador visitado. Tente novamente.</string>
     <string name="roaming_favorites_elsewhere">Favoritos de outras fontes</string>
+    <string name="push_channel_not_heard">Nós monitorados: Sem sinal recente</string>
+    <string name="push_channel_heard_again">Nós monitorados: Sinal recuperado</string>
 </resources>

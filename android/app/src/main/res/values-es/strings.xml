@@ -2167,4 +2167,6 @@
     <string name="roaming_save_studies">Guarda tus estudios antes de cambiar de analizador.</string>
     <string name="roaming_visit_failed">No se pudo conectar al analizador de visita. Inténtalo de nuevo.</string>
     <string name="roaming_favorites_elsewhere">Favoritos de otras fuentes</string>
+    <string name="push_channel_not_heard">Nodos seguidos: Sin señal reciente</string>
+    <string name="push_channel_heard_again">Nodos seguidos: Señal recuperada</string>
 </resources>
