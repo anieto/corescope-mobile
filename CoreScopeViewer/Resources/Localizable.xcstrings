@@ -34591,6 +34591,118 @@
           }
         }
       }
+    },
+    "Request to maintain" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solicitar ser responsable"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solicitar manutenção"
+          }
+        }
+      }
+    },
+    "A maintainer or admin must approve your request first. After approval, your display name will appear publicly as a maintainer." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un responsable o administrador debe aprobar primero tu solicitud. Después de la aprobación, tu nombre de usuario aparecerá públicamente como responsable."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um mantenedor ou administrador precisa aprovar sua solicitação primeiro. Após a aprovação, seu nome de exibição aparecerá publicamente como mantenedor."
+          }
+        }
+      }
+    },
+    "Waiting for approval" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pendiente de aprobación"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aguardando aprovação"
+          }
+        }
+      }
+    },
+    "Withdraw request" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirar solicitud"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirar solicitação"
+          }
+        }
+      }
+    },
+    "Request pending" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solicitud pendiente"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solicitação pendente"
+          }
+        }
+      }
+    },
+    "Requested on %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solicitud enviada el %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solicitação enviada em %@"
+          }
+        }
+      }
+    },
+    "Your request was declined. You can ask again on %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu solicitud fue rechazada. Puedes volver a solicitarlo el %@."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sua solicitação foi recusada. Você pode solicitar novamente em %@."
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

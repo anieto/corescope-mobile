@@ -72,8 +72,8 @@ class CoreScopeAccountSyncTest {
         val client = CoreScopeAccountClient("https://repeaters.fixture/".toHttpUrl(), cookie = "test-session", http = http)
         assertTrue(client.supportsRepeaterManagement())
         assertNull(requests.first().header("Cookie"))
-        assertTrue(client.repeaters().single().inactive)
-        client.setRepeaterClaim(a, claimed = false)
+        assertTrue(client.repeaters().repeaters.single().inactive)
+        client.removeRepeaterClaim(a)
         assertEquals("DELETE", requests.last().method)
         assertEquals("cs_session=test-session", requests.last().header("Cookie"))
         assertEquals("test-csrf", requests.last().header("X-CS-CSRF"))
@@ -88,6 +88,52 @@ class CoreScopeAccountSyncTest {
         val body = okio.Buffer()
         request.body!!.writeTo(body)
         assertTrue(body.readUtf8().contains("\"baseRevision\":3"))
+    }
+
+    @Test fun repeaterClaimRequestsDecodeAndDoNotStartCooldown() = runBlocking {
+        val legacyDetails = """{"pubkey":"$a","revision":1,"gainDbi":4,"notes":"","claimedByMe":false,"canEdit":false,"claimers":[]}"""
+        val pendingDetails = legacyDetails.dropLast(1) + ""","claimPending":true,"claimNeedsApproval":true}"""
+        var responseCode = 200
+        var responseBody = legacyDetails
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val isAccount = request.url.encodedPath == "/api/auth/me"
+            val body = if (isAccount) """{"id":7,"email":"fixture@example.test","displayName":"Test","csrfToken":"test-csrf"}"""
+                else responseBody
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+                .code(if (isAccount) 200 else responseCode).message("Fixture")
+                .header("Retry-After", "3600").body(body.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val client = CoreScopeAccountClient("https://claim-request.fixture/".toHttpUrl(), cookie = "test-session", http = http)
+        val old = client.repeaterDetails(a)
+        assertFalse(old.claimPending)
+        assertFalse(old.claimNeedsApproval)
+
+        assertEquals(AccountRepeaterClaimOutcome.Claimed, client.claimRepeater(a))
+        responseCode = 202
+        responseBody = pendingDetails
+        assertEquals(AccountRepeaterClaimOutcome.Requested, client.claimRepeater(a))
+        responseCode = 200
+        val pending = client.repeaterDetails(a)
+        assertTrue(pending.claimPending)
+        assertTrue(pending.claimNeedsApproval)
+
+        responseCode = 409
+        responseBody = """{"error":"declined","retryAt":"2026-12-10T15:00:00.123Z"}"""
+        assertEquals(AccountRepeaterClaimOutcome.Declined(java.time.Instant.parse("2026-12-10T15:00:00.123Z")), client.claimRepeater(a))
+
+        responseCode = 200
+        responseBody = """{"repeaters":[]}"""
+        assertTrue(client.repeaters().isEmpty)
+        responseBody = """{"repeaters":[],"requested":[
+            {"pubkey":"$a","name":"Roof","requestedAt":"2026-12-04T12:00:00Z"},
+            {"pubkey":"$b","requestedAt":"2026-12-03T12:00:00Z"}]}"""
+        val requests = client.repeaters()
+        assertTrue(requests.repeaters.isEmpty())
+        assertFalse(requests.isEmpty)
+        assertEquals(listOf("Roof", b.take(12)), requests.requested.map { it.title })
+        assertEquals(listOf("2026-12-04T12:00:00Z", "2026-12-03T12:00:00Z"), requests.requested.map { it.requestedAt })
+        client.removeRepeaterClaim(a)
     }
 
     @Test fun accountNamespacesSeparateUsersAndSources() {

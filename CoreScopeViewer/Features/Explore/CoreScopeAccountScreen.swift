@@ -668,7 +668,9 @@ private struct AccountNodesCard: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var resolvedNames: [String: String] = [:]
     @State private var repeaterClient: CoreScopeAccountClient?
-    @State private var repeaters: [AccountRepeater]?
+    @State private var repeaterResponse: AccountRepeatersResponse?
+    @State private var withdrawingRequest = false
+    private var repeaters: [AccountRepeater]? { repeaterResponse?.repeaters }
     @State private var selectedRepeater: AccountRepeater?
     @State private var favoriteToRemove: FavoriteRemoval?
 
@@ -697,7 +699,7 @@ private struct AccountNodesCard: View {
             let claimedKeys = Set(visibleRepeaters?.map { $0.pubkey.lowercased() } ?? [])
             let otherFavorites = keys.filter { !claimedKeys.contains($0) }
             if keys.isEmpty || !otherFavorites.isEmpty {
-                if visibleRepeaters?.isEmpty == false { Divider() }
+                if listError == nil, repeaterResponse?.isEmpty == false { Divider() }
                 if userID == nil {
                     Text("Favorites saved on this device").font(.monaspace(.subheadline).weight(.semibold))
                         .accessibilityAddTraits(.isHeader)
@@ -770,7 +772,7 @@ private struct AccountNodesCard: View {
                     if let repeaterClient { Task { await loadRepeaters(repeaterClient) } }
                 }
             } else if let repeaters {
-                if repeaters.isEmpty { Text("You haven’t claimed any repeaters.") }
+                if repeaterResponse?.isEmpty == true { Text("You haven’t claimed any repeaters.") }
                 ForEach(repeaters) { repeater in
                     let key = repeater.pubkey.lowercased()
                     let rowLayout = dynamicTypeSize.isAccessibilitySize
@@ -830,6 +832,20 @@ private struct AccountNodesCard: View {
                         }
                     }
                 }
+                ForEach(repeaterResponse?.pendingRequests ?? []) { request in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(request.title).font(.monaspace(.headline))
+                        Text("Request pending")
+                        Text("Requested on \(request.requestedAt.formatted(date: .abbreviated, time: .omitted))")
+                        Button("Withdraw request") {
+                            if let repeaterClient {
+                                Task { await withdrawRequest(request, client: repeaterClient) }
+                            }
+                        }
+                        .disabled(withdrawingRequest)
+                    }
+                    .font(.subheadline)
+                }
             } else {
                 ProgressView()
             }
@@ -838,7 +854,7 @@ private struct AccountNodesCard: View {
 
     private func checkRepeaters() async {
         repeaterClient = nil
-        repeaters = nil
+        repeaterResponse = nil
         listError = nil
         checkFailed = false
         guard userID != nil, settings.sourceIsReady else { return }
@@ -863,9 +879,24 @@ private struct AccountNodesCard: View {
         do {
             let rows = try await client.repeaters()
             try Task.checkCancellation()
-            repeaters = rows
+            guard repeaterClient === client else { return }
+            repeaterResponse = rows
         } catch {
-            guard !Task.isCancelled, !(error is CancellationError) else { return }
+            guard !Task.isCancelled, !(error is CancellationError), repeaterClient === client else { return }
+            listError = error.localizedDescription
+        }
+    }
+
+    private func withdrawRequest(_ request: AccountRepeaterRequest, client: CoreScopeAccountClient) async {
+        guard !withdrawingRequest, repeaterClient === client else { return }
+        withdrawingRequest = true
+        defer { withdrawingRequest = false }
+        do {
+            try await client.removeRepeaterClaim(request.pubkey)
+            guard repeaterClient === client else { return }
+            await loadRepeaters(client)
+        } catch {
+            guard !Task.isCancelled, repeaterClient === client else { return }
             listError = error.localizedDescription
         }
     }
@@ -1003,7 +1034,7 @@ struct AccountRepeaterManagementSheet: View {
                         VStack(alignment: .leading, spacing: 14) {
                             Text("Reported Details").font(.monaspace(.headline))
                                 .accessibilityAddTraits(.isHeader)
-                            if details.canEdit {
+                            if details.canEdit && !details.isClaimPending {
                                 labeledField("Antenna height above ground (m)") {
                                     TextField("", value: $height, format: .number, prompt: Text("Optional"))
                                         .font(.monaspace(.body))
@@ -1065,7 +1096,7 @@ struct AccountRepeaterManagementSheet: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(16)
                         .instrumentCard()
-                        if details.claimedByMe || details.claimers.isEmpty {
+                        if !details.isClaimPending && (details.claimedByMe || details.claimers.isEmpty) {
                             Button(details.claimedByMe ? "Unclaim Repeater" : "Claim Repeater",
                                 role: details.claimedByMe ? .destructive : nil
                             ) { showClaimConfirmation = true }
@@ -1077,7 +1108,17 @@ struct AccountRepeaterManagementSheet: View {
                                 ) {
                                     Task {
                                         await perform {
-                                            try await client.setRepeaterClaim(publicKey, claimed: !details.claimedByMe)
+                                            if details.claimedByMe {
+                                                try await client.removeRepeaterClaim(publicKey)
+                                            } else {
+                                                switch try await client.claimRepeater(publicKey) {
+                                                case .claimed: break
+                                                case .requested: dismiss(); return
+                                                case .declined(let date):
+                                                    error = repeaterClaimDeclinedMessage(date)
+                                                    return
+                                                }
+                                            }
                                             try await reload()
                                         }
                                     }
@@ -1178,4 +1219,8 @@ struct AccountRepeaterManagementSheet: View {
             self.error = error.localizedDescription
         }
     }
+}
+
+func repeaterClaimDeclinedMessage(_ date: Date) -> String {
+    String(localized: "Your request was declined. You can ask again on \(date.formatted(date: .abbreviated, time: .omitted)).")
 }

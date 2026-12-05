@@ -28,6 +28,14 @@ import org.nodescope.android.core.design.relativeTime
 import org.nodescope.android.core.model.parseInstant
 import org.nodescope.android.core.network.AccountException
 import org.nodescope.android.core.network.AccountRepeater
+import org.nodescope.android.core.network.AccountRepeaterClaimOutcome
+import org.nodescope.android.core.network.AccountRepeatersResponse
+import androidx.compose.ui.platform.LocalConfiguration
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
 import org.nodescope.android.core.network.AccountRepeaterDetails
 import org.nodescope.android.core.network.AccountRepeaterEdit
 import org.nodescope.android.core.network.CoreScopeAccountClient
@@ -79,7 +87,12 @@ internal fun AccountRepeatersSection(
         Log.w("NodeScopeAccount", "My Repeaters: $step failed", error)
         checkFailed = true
     }
-    var repeaters by remember(client) { mutableStateOf<List<AccountRepeater>?>(null) }
+    var response by remember(client) { mutableStateOf<AccountRepeatersResponse?>(null) }
+    val repeaters = response?.repeaters
+    val scope = rememberCoroutineScope()
+    val locale = LocalConfiguration.current.locales[0]
+    var withdrawing by remember(client) { mutableStateOf(false) }
+    var withdrawalFailed by remember(client) { mutableStateOf(false) }
     var selected by remember(client) { mutableStateOf<AccountRepeater?>(null) }
     var reload by remember(client) { mutableIntStateOf(0) }
     var failed by remember(client) { mutableStateOf(false) }
@@ -87,7 +100,7 @@ internal fun AccountRepeatersSection(
         if (client == null) return@LaunchedEffect
         failed = false
         try {
-            repeaters = client.repeaters()
+            response = client.repeaters()
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
@@ -114,7 +127,7 @@ internal fun AccountRepeatersSection(
             TextButton(onClick = { reload++ }) { Text(stringResource(R.string.repeater_retry)) }
         } else if (rows == null) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
-        } else if (rows.isEmpty()) {
+        } else if (response?.isEmpty == true) {
             Text(stringResource(R.string.repeater_no_claims))
         } else {
             rows.forEach { repeater ->
@@ -155,6 +168,39 @@ internal fun AccountRepeatersSection(
                 }
             }
         }
+        if (!failed) response?.requested.orEmpty().forEach { request ->
+            Card(Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(request.title, style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.repeater_request_pending))
+                        parseInstant(request.requestedAt)?.let {
+                            Text(stringResource(R.string.repeater_requested_on, formatRepeaterRequestDate(it, locale)))
+                        }
+                    }
+                    TextButton(enabled = !withdrawing, onClick = {
+                        withdrawing = true
+                        withdrawalFailed = false
+                        scope.launch {
+                            try {
+                                client.removeRepeaterClaim(request.pubkey)
+                                response = response?.let { current ->
+                                    current.copy(requested = current.requested.filterNot { it.pubkey == request.pubkey })
+                                }
+                                reload++
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                withdrawalFailed = true
+                            } finally {
+                                withdrawing = false
+                            }
+                        }
+                    }) { Text(stringResource(R.string.repeater_withdraw_request)) }
+                }
+            }
+        }
+        if (withdrawalFailed) Text(stringResource(R.string.repeater_request_failed))
         if (showFavoriteRows) HorizontalDivider()
         selected?.let { repeater ->
             AccountRepeaterManagementDialog(client, repeater.pubkey, repeater.title) {
@@ -178,6 +224,8 @@ internal fun AccountRepeaterManagementDialog(
     var notes by remember(client, key) { mutableStateOf("") }
     var busy by remember(client, key) { mutableStateOf(false) }
     var error by remember(client, key) { mutableStateOf<Int?>(null) }
+    var declinedUntil by remember(client, key) { mutableStateOf<Instant?>(null) }
+    val locale = LocalConfiguration.current.locales[0]
     var conflict by remember(client, key) { mutableStateOf(false) }
     var confirmsClaim by remember(client, key) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -190,12 +238,12 @@ internal fun AccountRepeaterManagementDialog(
         notes = value.notes
         conflict = false
     }
-    suspend fun runRequest(operation: suspend () -> AccountRepeaterDetails) {
+    suspend fun runRequest(operation: suspend () -> AccountRepeaterDetails?) {
         if (busy) return
         busy = true
         error = null
         try {
-            update(operation())
+            operation()?.let(::update)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -230,7 +278,22 @@ internal fun AccountRepeaterManagementDialog(
                     confirmsClaim = false
                     scope.launch {
                         runRequest {
-                            client.setRepeaterClaim(key, claimed = !current.claimedByMe)
+                            declinedUntil = null
+                            if (current.claimedByMe) {
+                                client.removeRepeaterClaim(key)
+                            } else {
+                                when (val outcome = client.claimRepeater(key)) {
+                                    AccountRepeaterClaimOutcome.Claimed -> Unit
+                                    AccountRepeaterClaimOutcome.Requested -> {
+                                        dismiss()
+                                        return@runRequest null
+                                    }
+                                    is AccountRepeaterClaimOutcome.Declined -> {
+                                        declinedUntil = outcome.until
+                                        return@runRequest null
+                                    }
+                                }
+                            }
                             client.repeaterDetails(key)
                         }
                     }
@@ -248,18 +311,21 @@ internal fun AccountRepeaterManagementDialog(
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+                    declinedUntil?.let {
+                        Text(stringResource(R.string.repeater_claim_declined, formatRepeaterRequestDate(it, locale)))
+                    }
                     if (conflict || (current == null && error != null)) {
                         OutlinedButton(onClick = ::reload, enabled = !busy) {
                             Text(stringResource(if (conflict) R.string.repeater_reload_details else R.string.repeater_retry))
                         }
                     }
                     if (current != null) {
-                        if (current.claimedByMe || current.claimers.isEmpty()) {
+                        if (!current.claimPending && (current.claimedByMe || current.claimers.isEmpty())) {
                             OutlinedButton(onClick = { confirmsClaim = true }, enabled = !busy) {
                                 Text(stringResource(if (current.claimedByMe) R.string.repeater_unclaim else R.string.repeater_claim))
                             }
                         }
-                        if (current.canEdit) {
+                        if (current.canEdit && !current.claimPending) {
                             OutlinedTextField(height, { height = it }, enabled = !busy, singleLine = true,
                                 label = { Text(stringResource(R.string.repeater_edit_height)) })
                             OutlinedTextField(gain, { gain = it }, enabled = !busy, singleLine = true,
@@ -287,7 +353,7 @@ internal fun AccountRepeaterManagementDialog(
                 }
             },
             confirmButton = {
-                if (current?.canEdit == true) Button(enabled = !busy && !conflict && canSave, onClick = {
+                if (current?.canEdit == true && !current.claimPending) Button(enabled = !busy && !conflict && canSave, onClick = {
                     val edit = AccountRepeaterEdit(current.revision, parsedHeight, parsedGain ?: return@Button, status, power, notes)
                     scope.launch { runRequest { client.saveRepeater(key, edit) } }
                 }) { Text(stringResource(R.string.repeater_save_details)) }
@@ -312,3 +378,7 @@ private fun RepeaterEditChoice(label: Int, value: String, enabled: Boolean, choi
         }
     }
 }
+
+internal fun formatRepeaterRequestDate(date: Instant, locale: Locale): String =
+    DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
+        .withZone(ZoneId.systemDefault()).format(date)

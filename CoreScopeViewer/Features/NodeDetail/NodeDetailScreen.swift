@@ -26,6 +26,10 @@ struct NodeDetailScreen: View {
     @State private var repeaterClient: CoreScopeAccountClient?
     @State private var showsRepeaterManagement = false
     @State private var showsClaimConfirmation = false
+    @State private var requestClient: CoreScopeAccountClient?
+    @State private var claimPending = false
+    @State private var claimBusy = false
+    @State private var claimError: String?
     @State private var repeaterMetadata: RepeaterMetadata?
     @State private var metadataSourceID: UUID?
     @State private var showsFieldTools = false
@@ -115,25 +119,33 @@ struct NodeDetailScreen: View {
                     })
                 }
 
-                if repeaterClient != nil, coreScopeRepeaterURL != nil {
+                if let requestClient, claimPending {
+                    Text("Waiting for approval")
+                    Button("Withdraw request") {
+                        Task { await changeClaimRequest(requestClient, withdraw: true) }
+                    }
+                    .disabled(claimBusy)
+                } else if repeaterClient != nil, coreScopeRepeaterURL != nil {
                     Button {
                         showsRepeaterManagement = true
                     } label: {
                         Label("Manage Repeater", systemImage: "antenna.radiowaves.left.and.right")
                     }
                     .buttonStyle(StandaloneActionButtonStyle())
-                } else if let unclaimedRepeaterURL, unclaimedRepeaterURL == coreScopeRepeaterURL {
+                } else if requestClient != nil || (unclaimedRepeaterURL != nil && unclaimedRepeaterURL == coreScopeRepeaterURL) {
                     Button {
                         showsClaimConfirmation = true
                     } label: {
-                        Label("Claim Repeater", systemImage: "person.badge.plus")
+                        Label(requestClient == nil ? "Claim Repeater" : "Request to maintain", systemImage: "person.badge.plus")
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity, minHeight: 28)
                     }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
                     .tint(Color(red: 0, green: 0.39, blue: 0.65))
+                    .disabled(claimBusy)
                 }
+                if let claimError { Text(claimError).foregroundStyle(.secondary) }
 
                 nodeVisionActions
 
@@ -294,15 +306,25 @@ struct NodeDetailScreen: View {
             }
         }
         .onDisappear { watchTask?.cancel() }
-        .alert("Claim this repeater?", isPresented: $showsClaimConfirmation) {
-            Button("Continue to CoreScope") {
-                if let unclaimedRepeaterURL, unclaimedRepeaterURL == coreScopeRepeaterURL {
-                    browserLink = BrowserLink(url: unclaimedRepeaterURL)
+        .alert(requestClient == nil ? "Claim this repeater?" : "Request to maintain", isPresented: $showsClaimConfirmation) {
+            if let requestClient {
+                Button("Request to maintain") {
+                    Task { await changeClaimRequest(requestClient, withdraw: false) }
+                }
+            } else {
+                Button("Continue to CoreScope") {
+                    if let unclaimedRepeaterURL, unclaimedRepeaterURL == coreScopeRepeaterURL {
+                        browserLink = BrowserLink(url: unclaimedRepeaterURL)
+                    }
                 }
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Only claim repeaters you run and maintain. Site admins can remove an incorrect claim. Sign in to CoreScope and choose Claim to finish.")
+            if requestClient != nil {
+                Text("A maintainer or admin must approve your request first. After approval, your display name will appear publicly as a maintainer.")
+            } else {
+                Text("Only claim repeaters you run and maintain. Site admins can remove an incorrect claim. Sign in to CoreScope and choose Claim to finish.")
+            }
         }
         .task(id: coreScopeRepeaterURL) {
             await refreshRepeaterActions()
@@ -369,6 +391,8 @@ struct NodeDetailScreen: View {
 
     private func refreshRepeaterActions() async {
         repeaterClient = nil
+        requestClient = nil
+        claimPending = false
         unclaimedRepeaterURL = nil
         guard let url = coreScopeRepeaterURL else { return }
         let sourceID = settings.sourceSession.id
@@ -376,7 +400,10 @@ struct NodeDetailScreen: View {
            (try? await client.supportsRepeaterManagement()) == true,
            let details = try? await client.repeaterDetails(displayedNode.publicKey) {
             guard !Task.isCancelled, sourceID == settings.sourceSession.id, url == coreScopeRepeaterURL else { return }
-            if details.claimedByMe, details.canEdit {
+            if details.isClaimPending || (!details.claimedByMe && details.needsClaimApproval) {
+                requestClient = client
+                claimPending = details.isClaimPending
+            } else if details.claimedByMe, details.canEdit {
                 repeaterClient = client
             } else if details.claimers.isEmpty {
                 unclaimedRepeaterURL = url
@@ -384,6 +411,38 @@ struct NodeDetailScreen: View {
         } else {
             guard !Task.isCancelled, sourceID == settings.sourceSession.id, url == coreScopeRepeaterURL else { return }
             await refreshRepeaterClaim()
+        }
+    }
+
+    private func changeClaimRequest(_ client: CoreScopeAccountClient, withdraw: Bool) async {
+        guard !claimBusy, requestClient === client else { return }
+        claimBusy = true
+        claimError = nil
+        defer { claimBusy = false }
+        let source = settings.sourceSession.id
+        let key = displayedNode.publicKey
+        do {
+            if withdraw {
+                try await client.removeRepeaterClaim(key)
+                guard source == settings.sourceSession.id, key == displayedNode.publicKey else { return }
+                claimPending = false
+                await refreshRepeaterActions()
+            } else {
+                let outcome = try await client.claimRepeater(key)
+                guard source == settings.sourceSession.id, key == displayedNode.publicKey else { return }
+                switch outcome {
+                case .claimed:
+                    await refreshRepeaterActions()
+                    await refreshRepeaterMetadata(force: true)
+                case .requested:
+                    claimPending = true
+                case .declined(let date):
+                    claimError = repeaterClaimDeclinedMessage(date)
+                }
+            }
+        } catch {
+            guard !Task.isCancelled, source == settings.sourceSession.id, key == displayedNode.publicKey else { return }
+            claimError = error.localizedDescription
         }
     }
 

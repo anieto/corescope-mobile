@@ -442,10 +442,10 @@ struct CoreScopeAccountSyncTests {
             {"repeaters":[{"pubkey":"\(a)","name":"Roof","known":true,"inactive":true,
             "lastHeard":"2026-11-20T05:00:00Z","comaintainers":["Operator"]}]}
             """.utf8)
-        let repeater = try #require(try await client.repeaters().first)
+        let repeater = try #require(try await client.repeaters().repeaters.first)
         #expect(repeater.inactive == true)
         #expect(repeater.lastHeard != nil)
-        try await client.setRepeaterClaim(a, claimed: false)
+        try await client.removeRepeaterClaim(a)
         let removal = try #require(fixture.requests.last)
         #expect(removal.httpMethod == "DELETE")
         #expect(removal.url?.path == "/api/repeaters/\(a)/claim")
@@ -457,6 +457,58 @@ struct CoreScopeAccountSyncTests {
         #expect(fixture.requests.last?.httpMethod == "PUT")
     }
 
+    @Test func repeaterClaimRequestsDecodeAndDoNotStartCooldown() async throws {
+        let fixture = AccountFixture()
+        AccountFixtureProtocol.fixture = fixture
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [AccountFixtureProtocol.self]
+        let client = try CoreScopeAccountClient(origin: #require(URL(string: "https://claim-request.fixture")),
+            configuration: configuration, cookie: "session")
+        let details = """
+            {"pubkey":"\(a)","revision":1,"gainDbi":4,"notes":"","claimedByMe":false,
+            "canEdit":false,"claimers":[]
+            """
+        fixture.response = Data((details + "}").utf8)
+        let legacy = try await client.repeaterDetails(a)
+        #expect(!legacy.isClaimPending && !legacy.needsClaimApproval)
+        fixture.response = Data((details + #","claimPending":true,"claimNeedsApproval":true}"#).utf8)
+        let current = try await client.repeaterDetails(a)
+        #expect(current.isClaimPending && current.needsClaimApproval)
+
+        guard case .claimed = try await client.claimRepeater(a) else {
+            Issue.record("Expected an immediate claim"); return
+        }
+        fixture.code = 202
+        guard case .requested = try await client.claimRepeater(a) else {
+            Issue.record("Expected a pending request"); return
+        }
+        fixture.code = 409
+        fixture.headers = ["Retry-After": "3600"]
+        fixture.response = Data(#"{"error":"declined","retryAt":"2026-12-10T15:00:00.123Z"}"#.utf8)
+        guard case .declined(let date) = try await client.claimRepeater(a) else {
+            Issue.record("Expected a decline with a retry date"); return
+        }
+        let retryAt = try Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse("2026-12-10T15:00:00.123Z")
+        #expect(date == retryAt)
+
+        fixture.code = 200
+        fixture.response = Data(#"{"repeaters":[]}"#.utf8)
+        let empty = try await client.repeaters()
+        #expect(empty.pendingRequests.isEmpty && empty.isEmpty)
+
+        fixture.response = Data("""
+            {"repeaters":[],"requested":[
+              {"pubkey":"\(a)","name":"Roof","requestedAt":"2026-12-04T12:00:00Z"},
+              {"pubkey":"\(b)","requestedAt":"2026-12-03T12:00:00Z"}]}
+            """.utf8)
+        let requests = try await client.repeaters()
+        #expect(requests.repeaters.isEmpty && !requests.isEmpty)
+        #expect(requests.pendingRequests.map(\.title) == ["Roof", String(b.prefix(12))])
+        #expect(requests.pendingRequests[0].requestedAt > requests.pendingRequests[1].requestedAt)
+        try await client.removeRepeaterClaim(a)
+        #expect(fixture.requests.last?.httpMethod == "DELETE")
+    }
+
 }
 
 private final class AccountFixture: @unchecked Sendable {
@@ -465,6 +517,7 @@ private final class AccountFixture: @unchecked Sendable {
     var token: String? { lock.withLock { saved } }
     var requests: [URLRequest] = []
     var code = 200
+    var headers: [String: String] = [:]
     var putCode: Int?
     var repeaterTokens = false
     var meCode: Int?
@@ -486,7 +539,7 @@ private final class AccountFixture: @unchecked Sendable {
                 return (200, ["Set-Cookie": "cs_session=\(token); Path=/; Secure; HttpOnly"],
                     Data(#"{"id":7,"email":"fixture@example.test","displayName":"Test","csrfToken":"csrf-fixture"}"#.utf8))
             }
-            return (request.httpMethod == "PUT" ? (putCode ?? code) : code, [:], request.httpMethod == "PUT" ? (putResponse ?? response) : response)
+            return (request.httpMethod == "PUT" ? (putCode ?? code) : code, headers, request.httpMethod == "PUT" ? (putResponse ?? response) : response)
         }
     }
 }

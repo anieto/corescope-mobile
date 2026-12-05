@@ -111,6 +111,8 @@ data class AccountRepeaterDetails(
     val claimedByMe: Boolean,
     val canEdit: Boolean,
     val claimers: List<JsonObject>,
+    val claimPending: Boolean = false,
+    val claimNeedsApproval: Boolean = false,
 )
 
 @Serializable
@@ -124,7 +126,23 @@ data class AccountRepeaterEdit(
 )
 
 @Serializable
-private data class AccountRepeatersResponse(val repeaters: List<AccountRepeater>)
+data class AccountRepeatersResponse(
+    val repeaters: List<AccountRepeater>,
+    val requested: List<AccountRepeaterRequest> = emptyList(),
+) {
+    val isEmpty get() = repeaters.isEmpty() && requested.isEmpty()
+}
+
+@Serializable
+data class AccountRepeaterRequest(val pubkey: String, val name: String? = null, val requestedAt: String) {
+    val title get() = name?.takeIf { it.isNotBlank() } ?: pubkey.take(12)
+}
+
+sealed interface AccountRepeaterClaimOutcome {
+    data object Claimed : AccountRepeaterClaimOutcome
+    data object Requested : AccountRepeaterClaimOutcome
+    data class Declined(val until: java.time.Instant) : AccountRepeaterClaimOutcome
+}
 
 internal class RequestFlights<K, V>(private val finishWhenCallerLeaves: Boolean = false) {
     private val requests = mutableMapOf<K, CompletableDeferred<V>>()
@@ -177,15 +195,31 @@ class CoreScopeAccountClient(
         return capabilities?.enabled == true && capabilities.repeaterTokens == true
     }
 
-    suspend fun repeaters(): List<AccountRepeater> =
-        json.decodeFromString<AccountRepeatersResponse>(request("api/account/repeaters")).repeaters
+    suspend fun repeaters(): AccountRepeatersResponse =
+        json.decodeFromString(request("api/account/repeaters"))
 
     suspend fun repeaterDetails(key: String): AccountRepeaterDetails =
         decodeRepeater(request("${repeaterPath(key)}/info"), key)
 
-    suspend fun setRepeaterClaim(key: String, claimed: Boolean) {
+    suspend fun claimRepeater(key: String): AccountRepeaterClaimOutcome {
         val path = "${repeaterPath(key)}/claim"
-        request(path, if (claimed) "POST" else "DELETE", csrf = me().csrfToken)
+        val result = performRequest(path, "POST", null, me().csrfToken, true)
+        return when (result.code) {
+            200 -> AccountRepeaterClaimOutcome.Claimed
+            202 -> AccountRepeaterClaimOutcome.Requested
+            409 -> {
+                val retryAt = runCatching { json.parseToJsonElement(result.body).jsonObject["retryAt"]?.jsonPrimitive?.content }.getOrNull()
+                val date = org.nodescope.android.core.model.parseInstant(retryAt)
+                    ?: throw AccountException(AccountException.Kind.RESPONSE)
+                AccountRepeaterClaimOutcome.Declined(date)
+            }
+            else -> throw AccountException(AccountException.Kind.RESPONSE)
+        }
+    }
+
+    suspend fun removeRepeaterClaim(key: String) {
+        val path = "${repeaterPath(key)}/claim"
+        request(path, "DELETE", csrf = me().csrfToken)
     }
 
     suspend fun saveRepeater(key: String, edit: AccountRepeaterEdit): AccountRepeaterDetails =
@@ -280,13 +314,13 @@ class CoreScopeAccountClient(
     private suspend fun request(path: String, method: String = "GET", body: String? = null,
                                 csrf: String? = null, authenticated: Boolean = true): String {
         if (method == "GET" && (path == "api/auth/me" || path == "api/account/notifications")) {
-            return localReads.load(path to cookie) { performRequest(path, method, body, csrf, authenticated) }
+            return localReads.load(path to cookie) { performRequest(path, method, body, csrf, authenticated).body }
         }
-        return performRequest(path, method, body, csrf, authenticated)
+        return performRequest(path, method, body, csrf, authenticated).body
     }
 
     private suspend fun performRequest(path: String, method: String, body: String?,
-                                       csrf: String?, authenticated: Boolean): String = lock.withLock {
+                                       csrf: String?, authenticated: Boolean): Result = lock.withLock {
         if (authenticated && cookie == null) throw AccountException(AccountException.Kind.SIGNED_OUT)
         myNodesCoreScopeCooldown.check(origin.toString(), System.currentTimeMillis())
         val url = origin.newBuilder().addPathSegments(path).build()
@@ -319,9 +353,12 @@ class CoreScopeAccountClient(
             if (result.code == 409) throw AccountException(AccountException.Kind.WATCH_LIMIT)
             if (result.code == 404) throw AccountException(AccountException.Kind.WATCH_UNKNOWN)
         }
-        if (result.code == 409) throw AccountException(AccountException.Kind.CONFLICT)
+        if (result.code == 409) {
+            if (method == "POST" && path.startsWith("api/repeaters/") && path.endsWith("/claim")) return@withLock result
+            throw AccountException(AccountException.Kind.CONFLICT)
+        }
         if (result.code !in 200..299) throw AccountException(AccountException.Kind.REJECTED)
-        result.body
+        result
     }
 
     private data class Result(val code: Int, val body: String, val cookies: List<Cookie>, val retryAfter: String?)

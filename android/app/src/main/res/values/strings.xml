@@ -2156,4 +2156,11 @@
     <string name="roaming_favorites_elsewhere">Favorites from other sources</string>
     <string name="push_channel_not_heard">Watched nodes: Not heard</string>
     <string name="push_channel_heard_again">Watched nodes: Heard again</string>
+    <string name="repeater_request_to_maintain">Request to maintain</string>
+    <string name="repeater_request_guidance">A maintainer or admin must approve your request first. After approval, your display name will appear publicly as a maintainer.</string>
+    <string name="repeater_waiting_for_approval">Waiting for approval</string>
+    <string name="repeater_withdraw_request">Withdraw request</string>
+    <string name="repeater_request_pending">Request pending</string>
+    <string name="repeater_requested_on">Requested on %1$s</string>
+    <string name="repeater_claim_declined">Your request was declined. You can ask again on %1$s.</string>
 </resources>

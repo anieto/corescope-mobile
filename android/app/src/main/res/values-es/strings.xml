@@ -2170,4 +2170,11 @@
     <string name="roaming_favorites_elsewhere">Favoritos de otras fuentes</string>
     <string name="push_channel_not_heard">Nodos seguidos: Sin señal reciente</string>
     <string name="push_channel_heard_again">Nodos seguidos: Señal recuperada</string>
+    <string name="repeater_request_to_maintain">Solicitar ser responsable</string>
+    <string name="repeater_request_guidance">Un responsable o administrador debe aprobar primero tu solicitud. Después de la aprobación, tu nombre de usuario aparecerá públicamente como responsable.</string>
+    <string name="repeater_waiting_for_approval">Pendiente de aprobación</string>
+    <string name="repeater_withdraw_request">Retirar solicitud</string>
+    <string name="repeater_request_pending">Solicitud pendiente</string>
+    <string name="repeater_requested_on">Solicitud enviada el %1$s</string>
+    <string name="repeater_claim_declined">Tu solicitud fue rechazada. Puedes volver a solicitarlo el %1$s.</string>
 </resources>

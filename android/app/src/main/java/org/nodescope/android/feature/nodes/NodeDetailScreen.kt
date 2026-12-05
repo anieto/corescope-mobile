@@ -66,6 +66,10 @@ import org.nodescope.android.core.model.*
 import org.nodescope.android.core.network.Loaded
 import org.nodescope.android.core.network.AccountException
 import org.nodescope.android.core.network.CoreScopeAccountClient
+import androidx.compose.ui.platform.LocalConfiguration
+import org.nodescope.android.core.network.AccountRepeaterClaimOutcome
+import org.nodescope.android.core.network.AccountRepeaterDetails
+import org.nodescope.android.feature.explore.formatRepeaterRequestDate
 import kotlinx.coroutines.CancellationException
 import org.nodescope.android.core.network.endpoint
 
@@ -247,17 +251,29 @@ fun NodeDetailScreen(
     }
     val repeaterClient = org.nodescope.android.feature.explore.rememberRepeaterManagementClient(host, coreScopeUrl != null)
     var manageRepeater by remember(coreScopeUrl) { mutableStateOf(false) }
-    var canManageRepeater by remember(coreScopeUrl, repeaterClient) { mutableStateOf(false) }
+    var repeaterDetails by remember(coreScopeUrl, repeaterClient) { mutableStateOf<AccountRepeaterDetails?>(null) }
+    val canManageRepeater = repeaterDetails?.let { it.claimedByMe && it.canEdit && !it.claimPending } == true
+    val needsApproval = repeaterDetails?.let { !it.claimedByMe && it.claimNeedsApproval } == true
+    var pendingOverride by remember(coreScopeUrl, repeaterClient) { mutableStateOf<Boolean?>(null) }
+    val claimPending = pendingOverride ?: (repeaterDetails?.claimPending == true)
+    var claimBusy by remember(coreScopeUrl) { mutableStateOf(false) }
+    var claimFailed by remember(coreScopeUrl) { mutableStateOf(false) }
+    var declinedUntil by remember(coreScopeUrl) { mutableStateOf<java.time.Instant?>(null) }
+    val locale = LocalConfiguration.current.locales[0]
     var repeaterActionsRevision by remember(coreScopeUrl) { mutableIntStateOf(0) }
     LifecycleResumeEffect(coreScopeUrl, repeaterClient, repeaterActionsRevision) {
         val lookup = scope.launch {
-            canManageRepeater = if (repeaterClient == null) false else try {
+            if (repeaterClient == null) return@launch
+            try {
                 val details = repeaterClient.repeaterDetails(publicKey)
-                details.claimedByMe && details.canEdit
+                if (!claimBusy) {
+                    repeaterDetails = details
+                    pendingOverride = null
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                false
+                // Keep the last successful lookup or mutation when a refresh fails.
             }
         }
         onPauseOrDispose { lookup.cancel() }
@@ -287,14 +303,50 @@ fun NodeDetailScreen(
         }
         onPauseOrDispose { lookup.cancel() }
     }
-    if (confirmClaim && canClaim && coreScopeUrl != null) {
+    fun changeClaimRequest(withdraw: Boolean) {
+        val client = repeaterClient ?: return
+        if (claimBusy) return
+        claimBusy = true
+        claimFailed = false
+        declinedUntil = null
+        scope.launch {
+            try {
+                if (withdraw) {
+                    client.removeRepeaterClaim(publicKey)
+                    pendingOverride = false
+                    repeaterActionsRevision++
+                } else {
+                    when (val outcome = client.claimRepeater(publicKey)) {
+                        AccountRepeaterClaimOutcome.Claimed -> {
+                            repeaterActionsRevision++
+                            if (model != null) metadata.value = model.repeaterMetadata(host, publicKey, force = true)
+                        }
+                        AccountRepeaterClaimOutcome.Requested -> pendingOverride = true
+                        is AccountRepeaterClaimOutcome.Declined -> declinedUntil = outcome.until
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                claimFailed = true
+            } finally {
+                claimBusy = false
+            }
+        }
+    }
+    val showClaimAction = !claimPending && !canManageRepeater &&
+        (needsApproval || canClaim)
+    if (confirmClaim && showClaimAction && coreScopeUrl != null) {
         AlertDialog(
             onDismissRequest = { confirmClaim = false },
-            title = { Text(stringResource(R.string.repeater_claim_confirmation)) },
-            text = { Text(stringResource(R.string.repeater_claim_guidance)) },
+            title = { Text(stringResource(if (needsApproval) R.string.repeater_request_to_maintain else R.string.repeater_claim_confirmation)) },
+            text = { Text(stringResource(if (needsApproval) R.string.repeater_request_guidance else R.string.repeater_claim_guidance)) },
             confirmButton = {
-                TextButton(onClick = { confirmClaim = false; uri.openUri(coreScopeUrl) }) {
-                    Text(stringResource(R.string.repeater_continue_to_corescope))
+                TextButton(onClick = {
+                    confirmClaim = false
+                    if (needsApproval) changeClaimRequest(withdraw = false) else uri.openUri(coreScopeUrl)
+                }) {
+                    Text(stringResource(if (needsApproval) R.string.repeater_request_to_maintain else R.string.repeater_continue_to_corescope))
                 }
             },
             dismissButton = {
@@ -346,22 +398,34 @@ fun NodeDetailScreen(
             }
         }
         metadata.value?.let { item(key = "repeater-metadata:$host:$publicKey") { RepeaterMetadataCard(it, coreScopeUrl) } }
-        if (canManageRepeater && repeaterClient != null) item {
+        if (claimPending && repeaterClient != null) item {
+            Column {
+                Text(stringResource(R.string.repeater_waiting_for_approval))
+                TextButton(onClick = { changeClaimRequest(withdraw = true) }, enabled = !claimBusy) {
+                    Text(stringResource(R.string.repeater_withdraw_request))
+                }
+            }
+        } else if (canManageRepeater && repeaterClient != null) item {
             Button(onClick = { manageRepeater = true }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.repeater_manage))
             }
-        } else if (canClaim && coreScopeUrl != null) item {
+        } else if (showClaimAction && coreScopeUrl != null) item {
 
             Button(
                 onClick = { confirmClaim = true },
+                enabled = !claimBusy,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = ActionBlue, contentColor = Color.White),
             ) {
                 Icon(Icons.Outlined.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.repeater_claim))
+                Text(stringResource(if (needsApproval) R.string.repeater_request_to_maintain else R.string.repeater_claim))
             }
         }
+        declinedUntil?.let { date ->
+            item { Text(stringResource(R.string.repeater_claim_declined, formatRepeaterRequestDate(date, locale))) }
+        }
+        if (claimFailed) item { Text(stringResource(R.string.repeater_request_failed)) }
         if (!beacon) onNodeCheck?.let { open ->
             item {
                 org.nodescope.android.feature.nodecheck.NodeCheckLinkCard(

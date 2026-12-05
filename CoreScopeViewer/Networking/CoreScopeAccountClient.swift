@@ -117,6 +117,25 @@ struct AccountRepeater: Decodable, Identifiable, Sendable {
     var title: String { name.isEmpty ? String(pubkey.prefix(12)) : name }
 }
 
+struct AccountRepeaterRequest: Decodable, Identifiable, Sendable {
+    let pubkey: String
+    let name: String?
+    let requestedAt: Date
+    var id: String { pubkey }
+    var title: String { name.flatMap { $0.isEmpty ? nil : $0 } ?? String(pubkey.prefix(12)) }
+}
+
+struct AccountRepeatersResponse: Decodable, Sendable {
+    let repeaters: [AccountRepeater]
+    private let requested: [AccountRepeaterRequest]?
+    var pendingRequests: [AccountRepeaterRequest] { requested ?? [] }
+    var isEmpty: Bool { repeaters.isEmpty && pendingRequests.isEmpty }
+}
+
+enum AccountRepeaterClaimOutcome: Sendable {
+    case claimed, requested, declined(until: Date)
+}
+
 struct AccountRepeaterDetails: Decodable, Sendable {
     let pubkey: String
     let revision: Int64
@@ -125,6 +144,10 @@ struct AccountRepeaterDetails: Decodable, Sendable {
     let status: String?
     let power: String?
     let notes: String
+    private let claimPending: Bool?
+    private let claimNeedsApproval: Bool?
+    var isClaimPending: Bool { claimPending ?? false }
+    var needsClaimApproval: Bool { claimNeedsApproval ?? false }
     let claimedByMe: Bool
     let canEdit: Bool
     let claimers: [RepeaterMetadata.Claim]
@@ -209,9 +232,8 @@ actor CoreScopeAccountClient {
         return capabilities?.enabled == true && capabilities?.repeaterTokens == true
     }
 
-    func repeaters() async throws -> [AccountRepeater] {
-        struct Response: Decodable { let repeaters: [AccountRepeater] }
-        return try APIClient.makeDecoder().decode(Response.self, from: await request("api/account/repeaters")).repeaters
+    func repeaters() async throws -> AccountRepeatersResponse {
+        try APIClient.makeDecoder().decode(AccountRepeatersResponse.self, from: await request("api/account/repeaters"))
     }
 
     func repeaterDetails(_ key: String) async throws -> AccountRepeaterDetails {
@@ -219,10 +241,27 @@ actor CoreScopeAccountClient {
         return try decodeRepeater(await request(path + "/info"), key: key)
     }
 
-    func setRepeaterClaim(_ key: String, claimed: Bool) async throws {
-        let path = try repeaterPath(key)
+    func claimRepeater(_ key: String) async throws -> AccountRepeaterClaimOutcome {
+        struct Declined: Decodable { let retryAt: Date }
+        let path = try repeaterPath(key) + "/claim"
         let user = try await me()
-        _ = try await request(path + "/claim", method: claimed ? "POST" : "DELETE", csrf: user.csrfToken)
+        let response = try await requestResponse(path, method: "POST", csrf: user.csrfToken)
+        switch response.status {
+        case 200: return .claimed
+        case 202: return .requested
+        case 409:
+            guard let declined = try? APIClient.makeDecoder().decode(Declined.self, from: response.data) else {
+                throw CoreScopeAccountError.response
+            }
+            return .declined(until: declined.retryAt)
+        default: throw CoreScopeAccountError.response
+        }
+    }
+
+    func removeRepeaterClaim(_ key: String) async throws {
+        let path = try repeaterPath(key) + "/claim"
+        let user = try await me()
+        _ = try await request(path, method: "DELETE", csrf: user.csrfToken)
     }
 
     func saveRepeater(_ key: String, edit: AccountRepeaterEdit) async throws -> AccountRepeaterDetails {
@@ -338,6 +377,11 @@ actor CoreScopeAccountClient {
 
     private func request(_ path: String, method: String = "GET", body: Data? = nil,
                          csrf: String? = nil, authenticated: Bool = true) async throws -> Data {
+        try await requestResponse(path, method: method, body: body, csrf: csrf, authenticated: authenticated).data
+    }
+
+    private func requestResponse(_ path: String, method: String, body: Data? = nil,
+                                 csrf: String? = nil, authenticated: Bool = true) async throws -> (data: Data, status: Int) {
         try lifetime?.check()
         if authenticated && cookie == nil { throw CoreScopeAccountError.signedOut }
         try await MyNodesRequestAllowance.coreScopeCooldown.check(origin: APIClient(baseURL: origin).cacheIdentifier, now: .now)
@@ -386,9 +430,14 @@ actor CoreScopeAccountClient {
             if http.statusCode == 409 { throw CoreScopeAccountError.watchLimit }
             if http.statusCode == 404 { throw CoreScopeAccountError.watchUnknown }
         }
-        if http.statusCode == 409 { throw CoreScopeAccountError.conflict }
+        if http.statusCode == 409 {
+            if method == "POST", path.hasPrefix("api/repeaters/"), path.hasSuffix("/claim") {
+                return (data, http.statusCode)
+            }
+            throw CoreScopeAccountError.conflict
+        }
         guard (200..<300).contains(http.statusCode) else { throw CoreScopeAccountError.rejected }
-        return data
+        return (data, http.statusCode)
     }
 }
 

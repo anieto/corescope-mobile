@@ -2170,4 +2170,11 @@
     <string name="roaming_favorites_elsewhere">Favoritos de outras fontes</string>
     <string name="push_channel_not_heard">Nós monitorados: Sem sinal recente</string>
     <string name="push_channel_heard_again">Nós monitorados: Sinal recuperado</string>
+    <string name="repeater_request_to_maintain">Solicitar manutenção</string>
+    <string name="repeater_request_guidance">Um mantenedor ou administrador precisa aprovar sua solicitação primeiro. Após a aprovação, seu nome de exibição aparecerá publicamente como mantenedor.</string>
+    <string name="repeater_waiting_for_approval">Aguardando aprovação</string>
+    <string name="repeater_withdraw_request">Retirar solicitação</string>
+    <string name="repeater_request_pending">Solicitação pendente</string>
+    <string name="repeater_requested_on">Solicitação enviada em %1$s</string>
+    <string name="repeater_claim_declined">Sua solicitação foi recusada. Você pode solicitar novamente em %1$s.</string>
 </resources>
