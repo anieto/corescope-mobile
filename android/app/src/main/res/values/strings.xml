@@ -2135,6 +2135,7 @@
     <string name="roaming_view_sources">View local sources</string>
     <string name="roaming_dismiss">Dismiss</string>
     <string name="roaming_no_sources">No matching sources</string>
+    <string name="roaming_guide">How Mesh Roaming works</string>
     <string name="roaming_enable">Suggest sources when traveling</string>
     <string name="roaming_explanation">NodeScope uses your location while the app is open and the home area you set to tell when you’re traveling. When you’re away, it can suggest a local analyzer to try temporarily. Your home area stays on this device, and NodeScope keeps your saved source, region, and filters ready for when you switch back.</string>
     <string name="roaming_location_allowed">Location access: Allowed</string>

@@ -5,8 +5,11 @@ Available in English, Spanish, and Brazilian Portuguese. Beacon support is in be
 NODEVISION
 Point your camera to see which way nearby mesh nodes are, or open NodeVision from a node's details to find that node.
 
+MESH ROAMING AND ANALYZERS
+Try a community analyzer temporarily and return to your saved source anytime. Opt in to travel suggestions to discover local sources. Browse by country, sort by nearest, or enter a compatible hostname.
+
 EXPLORE YOUR NETWORK
-View active nodes, online observers, recent packets, and signal information. Search nodes, observers, channels, public keys, and packets, and save favorites to your dashboard.
+View active nodes, online observers, recent packets, and signal information. Search nodes, observers, channels, public keys, and packets, and save favorites to your dashboard. Add the My Nodes widget to keep selected nodes on your Home Screen.
 
 WATCHED-NODE ALERTS
 Tap the bell on a node to watch it and get a push alert when it goes quiet or is heard again. Available on analyzers whose administrator has enabled NodeScope Push.
@@ -41,10 +44,7 @@ Get the distance and compass heading to a node or observer. Tap ⓘ beside terms
 SHARING AND DIAGNOSTICS
 Share links to nodes, observers, channels, and packets. Add nodes to MeshCore with a contact QR code. Check analyzer connectivity, and clear downloaded data without losing favorites or keys.
 
-COMMUNITY ANALYZERS
-Browse community CoreScope and Beacon sources by country, sort them by nearest, or enter a compatible analyzer hostname.
-
 PRIVACY BY DESIGN
-No advertising, tracking, or analytics SDKs. NodeScope connects directly to the analyzer you choose. Signing in is optional and goes straight to that analyzer. Watched-node alerts are optional too: turning them on registers your device's push token with the NodeScope push relay, which we operate and which stores no account details, locations, or messages. NodeVision's camera view stays on your device. Link Profile sends the two points you pick to Open-Meteo for elevation, and Estimated Coverage downloads terrain tiles from Amazon Web Services. Channel keys never leave your device, and your location is never sent to an analyzer.
+No ads, tracking, or analytics SDKs. Optional sign-in goes directly to your analyzer. If you enable push alerts, the NodeScope relay stores your push token for delivery without storing account details, locations, or messages. NodeVision’s camera view, travel location, and channel keys stay on-device. Link Profile sends the points you choose to Open-Meteo for elevation. Estimated Coverage downloads terrain tiles from Amazon Web Services.
 
 NodeScope is an independent project and is not affiliated with CoreScope, Beacon, MeshTexas, or MeshCore.

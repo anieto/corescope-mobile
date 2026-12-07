@@ -25,6 +25,8 @@ data class AnalyzerSource(
     val location: List<Double>? = null,
     val serviceAreas: List<AnalyzerServiceArea>? = null,
     val feedImports: List<AnalyzerFeedImport>? = null,
+    val iconVariants: Map<String, String>? = null,
+    val iconAnimation: Map<String, Map<String, String>>? = null,
 ) {
     fun displaySubtitle(language: String): String =
         ContentTranslation.pick(subtitles, ContentTranslation.languages(language)) ?: subtitle

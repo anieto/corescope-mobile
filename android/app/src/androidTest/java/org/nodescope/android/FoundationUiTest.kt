@@ -24,6 +24,60 @@ import org.nodescope.android.feature.settings.SettingsScreen
 class FoundationUiTest {
     @get:Rule val compose = createAndroidComposeRule<UiTestActivity>()
 
+    @Test fun approvedMeshTexasArtworkDecodesOffline() = kotlinx.coroutines.runBlocking {
+        val context = compose.activity.applicationContext
+        val bundled = context.assets.open("sources-v2.json").bufferedReader().use {
+            org.nodescope.android.core.network.decodeSourceRegistryV2(it.readText())
+        }.sources.single()
+        val icons = SourceIcons(context, okhttp3.OkHttpClient.Builder().addInterceptor {
+            throw java.io.IOException("The fixture is offline")
+        }.build())
+        for (dark in listOf(false, true)) {
+            val theme = if (dark) "dark" else "light"
+            assertEquals(listOf("icons/meshtexas-emblem-$theme-v5.png", "icons/meshtexas.png"),
+                bundled.iconCandidates(dark, animate = false))
+            org.junit.Assert.assertTrue(icons.loadDrawable("icons/meshtexas-emblem-$theme-v5.png")
+                is android.graphics.drawable.BitmapDrawable)
+            if (android.os.Build.VERSION.SDK_INT >= 28) {
+                for (format in listOf("webp", "gif")) {
+                    org.junit.Assert.assertTrue(icons.loadDrawable("icons/meshtexas-emblem-$theme-v5.$format")
+                        is android.graphics.drawable.AnimatedImageDrawable)
+                }
+            }
+        }
+    }
+
+    @Test fun bundledSourceIconsScrollAndRespondToThemeChanges() {
+        val context = compose.activity.applicationContext
+        val bundled = context.assets.open("sources-v2.json").bufferedReader().use {
+            org.nodescope.android.core.network.decodeSourceRegistryV2(it.readText())
+        }.sources.single()
+        val sources = List(24) { index -> bundled.copy(id = "test-$index", name = "MeshTexas ${index + 1}") }
+        val icons = SourceIcons(context, okhttp3.OkHttpClient.Builder().addInterceptor {
+            throw java.io.IOException("The fixture is offline")
+        }.build())
+        var appearance by mutableStateOf(Appearance.LIGHT)
+        compose.setContent {
+            NodeScopeTheme(appearance) { SourceScreen(sources, bundled.host, false, null, {}, icons) }
+        }
+        fun saveScreenshot(theme: String) {
+            val screenshot = checkNotNull(androidx.test.platform.app.InstrumentationRegistry
+                .getInstrumentation().uiAutomation.takeScreenshot())
+            java.io.File(context.filesDir, "source-icons-android-$theme.png").outputStream().use {
+                check(screenshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+            }
+        }
+        compose.onNodeWithText("MeshTexas 1").assertIsDisplayed()
+        saveScreenshot("light")
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("MeshTexas 20"))
+        compose.onNodeWithText("MeshTexas 20").assertIsDisplayed()
+        compose.runOnIdle { appearance = Appearance.DARK }
+        compose.onNodeWithText("MeshTexas 20").assertIsDisplayed()
+        saveScreenshot("dark")
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("MeshTexas 1"))
+        compose.onNodeWithText("MeshTexas 1").assertIsDisplayed()
+    }
+
     @Test fun shortWideNavigationRailCanReachSettings() {
         compose.setContent {
             CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(1f, 1f)) {

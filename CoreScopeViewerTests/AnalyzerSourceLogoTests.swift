@@ -1,11 +1,77 @@
 import CoreLocation
 import Foundation
+import SwiftUI
+import UIKit
 import Testing
 @testable import CoreScopeViewer
 
 /// Mirrors Android's `SourceIconsTest`: only registry icon paths are accepted,
 /// and every icon the registry names exists.
 struct AnalyzerSourceLogoTests {
+    @Test @MainActor func bundledMeshTexasArtworkDecodesWithinAppLimits() throws {
+        let url = try #require(Bundle.main.url(forResource: "sources-v2", withExtension: "json"))
+        let source = try #require(JSONDecoder().decode(AnalyzerSourceRegistryDocument.self,
+                                                       from: Data(contentsOf: url)).sources.first { $0.id == "meshtexas" })
+        for dark in [false, true] {
+            let theme = dark ? "dark" : "light"
+            let animated = AnalyzerSourceLogo.candidates(for: source, dark: dark, animate: true)
+            let still = AnalyzerSourceLogo.candidates(for: source, dark: dark, animate: false)
+            #expect(still == ["icons/meshtexas-emblem-\(theme)-v5.png", "icons/meshtexas.png"])
+            #expect(animated.count == 4)
+            for format in ["webp", "gif", "png"] {
+                let file = try #require(Bundle.main.url(forResource: "meshtexas-emblem-\(theme)-v5",
+                                                       withExtension: format, subdirectory: "icons"))
+                let decoded = try #require(SourceIconLoader.decode(Data(contentsOf: file), ext: format))
+                #expect(decoded.frames.count == (format == "png" ? 1 : 91))
+                if format != "png" {
+                    #expect(decoded.cost <= SourceIconLoader.maxAnimationBytes)
+                    #expect(decoded.frames.first?.pngData() != decoded.frames[20].pngData())
+                }
+            }
+        }
+    }
+
+    @Test @MainActor func bundledIconsRenderAndScrollInBothThemes() async throws {
+        let bundledURL = try #require(Bundle.main.url(forResource: "sources-v2", withExtension: "json"))
+        let source = try #require(JSONDecoder().decode(AnalyzerSourceRegistryDocument.self,
+                                                       from: Data(contentsOf: bundledURL)).sources.first)
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let previous = scene.keyWindow
+        let window = UIWindow(windowScene: scene)
+        let controller = UIHostingController(rootView: IconPreviewRows(source: source))
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        defer {
+            window.isHidden = true
+            previous?.makeKeyAndVisible()
+        }
+
+        let directory = URL.documentsDirectory
+        for (style, suffix) in [(UIUserInterfaceStyle.light, "light"), (.dark, "dark")] {
+            window.overrideUserInterfaceStyle = style
+            try await Task.sleep(for: .milliseconds(750))
+            let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            }
+            let data = try #require(image.pngData())
+            try data.write(to: directory.appendingPathComponent("source-icons-ios-\(suffix).png"))
+            try await Task.sleep(for: .milliseconds(700))
+        }
+    }
+
+    @Test @MainActor func themedIconsIgnoreMalformedOptionalSiblingsAndKeepTheLegacyFallback() throws {
+        let json = #"{"id":"test","name":"Test","host":"test.example","subtitle":"","isDefault":false,"icon":"icons/legacy.png","iconVariants":{"light":"icons/light.png","dark":17},"iconAnimation":{"light":{"webp":"icons/light.webp?query","gif":"icons/light.gif"},"dark":{"webp":"icons/dark.webp","gif":true}}}"#
+        let source = try JSONDecoder().decode(AnalyzerSource.self, from: Data(json.utf8))
+        #expect(AnalyzerSourceLogo.candidates(for: source, dark: false, animate: true) ==
+                ["icons/light.gif", "icons/light.png", "icons/legacy.png"])
+        #expect(AnalyzerSourceLogo.candidates(for: source, dark: true, animate: true) ==
+                ["icons/dark.webp", "icons/legacy.png"])
+        #expect(AnalyzerSourceLogo.candidates(for: source, dark: false, animate: false) ==
+                ["icons/light.png", "icons/legacy.png"])
+        let cached = try JSONDecoder().decode(AnalyzerSource.self, from: JSONEncoder().encode(source))
+        #expect(cached == source)
+    }
+
     @Test @MainActor func bundledV2SurvivesUnpublishedEndpointAndLegacyCache() async throws {
         let suite = "RegistryFallback-\(UUID())"
         let defaults = try #require(UserDefaults(suiteName: suite))
@@ -436,5 +502,34 @@ private final class RegistryFixtureProtocol: URLProtocol, @unchecked Sendable {
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(body.utf8))
         client?.urlProtocolDidFinishLoading(self)
+    }
+}
+
+
+private struct IconPreviewRows: View {
+    let source: AnalyzerSource
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 12) {
+                    ForEach(0..<24) { index in
+                        HStack(spacing: 12) {
+                            AnalyzerSourceLogo(source: source)
+                            Text("MeshTexas \(index + 1)")
+                                .font(.monaspace(.headline))
+                        }
+                        .padding(8)
+                        .id(index)
+                    }
+                }
+                .padding()
+            }
+            .task {
+                try? await Task.sleep(for: .seconds(1))
+                withAnimation(.easeInOut(duration: 0.35)) { proxy.scrollTo(15, anchor: .top) }
+            }
+            .meshPageBackground()
+        }
     }
 }

@@ -5,8 +5,11 @@ Disponível em inglês, espanhol e português do Brasil. A compatibilidade com o
 NODEVISION
 Aponte a câmera para ver a direção dos nós próximos, ou abra-o em um nó para encontrá-lo.
 
+MESH ROAMING E ANALISADORES
+Experimente um analisador da comunidade e volte à sua fonte salva quando quiser. Ative as sugestões de viagem para descobrir fontes locais. Navegue por país, ordene por proximidade ou informe um host compatível.
+
 EXPLORE SUA REDE
-Veja os nós ativos, os observadores online, os pacotes recentes e as informações de sinal. Busque nós, canais, chaves e pacotes, e salve favoritos no seu painel.
+Veja os nós ativos, os observadores online, os pacotes recentes e as informações de sinal. Busque nós, canais, chaves e pacotes, e salve favoritos no seu painel. Adicione o widget de Meus nós para acompanhar seus nós na tela inicial.
 
 ALERTAS DE NÓS MONITORADOS
 Toque no sino de um nó para receber um alerta push quando ele deixar de ser ouvido ou voltar a ser ouvido, em analisadores com NodeScope Push.
@@ -41,10 +44,7 @@ Veja a distância e o rumo da bússola até um nó ou observador. Toque em ⓘ a
 COMPARTILHAMENTO E DIAGNÓSTICO
 Compartilhe links para nós, observadores, canais e pacotes. Adicione nós ao MeshCore com um código QR de contato. Verifique a conexão e apague os dados baixados sem perder favoritos nem chaves.
 
-ANALISADORES DA COMUNIDADE
-Navegue pelas fontes CoreScope e Beacon da comunidade por país, ordene por proximidade ou insira o nome de host de um analisador compatível.
-
 PRIVACIDADE DESDE A CONCEPÇÃO
-Sem publicidade, rastreamento ou SDKs de análise. Entrar é opcional e é feito diretamente com o analisador que você escolher. Os alertas de nós monitorados também são opcionais: ao ativá-los, o token push do seu dispositivo é registrado no relay push do NodeScope, que nós operamos e que não guarda dados de conta, localizações nem mensagens. A imagem da câmera do NodeVision fica no seu dispositivo. O Perfil de enlace envia os dois pontos que você escolhe ao Open-Meteo para obter a elevação, e a Cobertura estimada baixa blocos de terreno da Amazon Web Services. Suas chaves de canal nunca saem do seu dispositivo, e sua localização nunca é enviada a um analisador.
+Sem publicidade, rastreamento ou SDKs de análise. O login opcional é feito direto com seu analisador. Se ativar os alertas push, o relay do NodeScope guarda seu token para enviá-los sem guardar dados de conta, localizações nem mensagens. A imagem da câmera do NodeVision, a localização para viagens e as chaves de canal ficam no dispositivo. O Perfil de enlace envia os pontos escolhidos ao Open-Meteo para obter a elevação. A Cobertura estimada baixa blocos de terreno da Amazon Web Services.
 
 O NodeScope é um projeto independente e não é afiliado ao CoreScope, ao Beacon, à MeshTexas nem ao MeshCore.

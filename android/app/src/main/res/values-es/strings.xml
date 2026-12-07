@@ -2149,6 +2149,7 @@
     <string name="roaming_view_sources">Ver fuentes locales</string>
     <string name="roaming_dismiss">Descartar</string>
     <string name="roaming_no_sources">No se encontraron fuentes</string>
+    <string name="roaming_guide">Cómo funciona Mesh Roaming</string>
     <string name="roaming_enable">Sugerir fuentes durante los viajes</string>
     <string name="roaming_explanation">NodeScope usa tu ubicación mientras la app está abierta y la zona de origen que elegiste para saber cuándo estás de viaje. Cuando estés fuera, puede sugerirte un analizador local para que lo pruebes temporalmente. Tu zona de origen se guarda en este dispositivo y NodeScope conserva tu fuente, región y filtros para cuando regreses a tu fuente habitual.</string>
     <string name="roaming_location_allowed">Acceso a la ubicación: permitido</string>

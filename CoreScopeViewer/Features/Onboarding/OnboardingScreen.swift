@@ -6,6 +6,7 @@ struct OnboardingScreen: View {
     let onComplete: () -> Void
 
     @Environment(\.locale) private var locale
+    @Environment(\.colorScheme) private var colorScheme
     @State private var chosenHost: String?
 
     private var choices: AnalyzerSourceChoices {
@@ -104,8 +105,15 @@ struct OnboardingScreen: View {
                 showsSourcePicker = true
             } label: {
                 HStack(spacing: 12) {
-                    Image(systemName: "antenna.radiowaves.left.and.right")
-                        .foregroundStyle(Color.accentColor)
+                    if let source = selectedSource,
+                       !AnalyzerSourceLogo.candidates(for: source, dark: colorScheme == .dark, animate: true).isEmpty {
+                        AnalyzerSourceLogo(source: source, size: 40, standaloneVisibility: !showsSourcePicker)
+                    } else {
+                        Image(systemName: "antenna.radiowaves.left.and.right")
+                            .foregroundStyle(Color.accentColor)
+                            .frame(width: 40, height: 40)
+                            .accessibilityHidden(true)
+                    }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(selectedSourceName)
                             .font(.monaspace(.headline))
@@ -246,11 +254,13 @@ struct OnboardingScreen: View {
         accountSupportedHost = host
     }
 
+    private var selectedSource: AnalyzerSource? {
+        sourceRegistry.sources.first { $0.host.caseInsensitiveCompare(selectedHost) == .orderedSame }
+    }
+
     private var selectedSourceName: String {
         guard !selectedHost.isEmpty else { return String(localized: "Choose an analyzer") }
-        return sourceRegistry.sources.first {
-            $0.host.caseInsensitiveCompare(selectedHost) == .orderedSame
-        }?.name ?? String(localized: "Custom Analyzer")
+        return selectedSource?.name ?? String(localized: "Custom Analyzer")
     }
 }
 

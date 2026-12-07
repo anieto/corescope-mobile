@@ -5,6 +5,20 @@
       "id": "meshtexas",
       "type": "corescope",
       "icon": "icons/meshtexas.png",
+      "iconVariants": {
+        "light": "icons/meshtexas-emblem-light-v5.png",
+        "dark": "icons/meshtexas-emblem-dark-v5.png"
+      },
+      "iconAnimation": {
+        "light": {
+          "webp": "icons/meshtexas-emblem-light-v5.webp",
+          "gif": "icons/meshtexas-emblem-light-v5.gif"
+        },
+        "dark": {
+          "webp": "icons/meshtexas-emblem-dark-v5.webp",
+          "gif": "icons/meshtexas-emblem-dark-v5.gif"
+        }
+      },
       "name": "MeshTexas",
       "host": "analyzer.meshtexas.org",
       "subtitle": "Connecting the Lone Star State",

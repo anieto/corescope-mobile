@@ -19,6 +19,8 @@ struct AnalyzerSource: Codable, Hashable, Identifiable {
     /// Optional square logo, as a path inside the registry folder
     /// (`icons/<name>.png`), shared with Android.
     let icon: String?
+    var iconVariants: [String: String]? = nil
+    var iconAnimation: [String: [String: String]]? = nil
     let type: AnalyzerSourceType?
     /// Optional translated subtitles by language tag, such as `{"pt-BR": "…"}`.
     var subtitles: [String: String]? = nil
@@ -56,12 +58,33 @@ extension AnalyzerSource {
         mapCenter = try fields.decodeIfPresent([Double].self, forKey: .mapCenter)
         mapRadiusKm = try fields.decodeIfPresent(Double.self, forKey: .mapRadiusKm)
         icon = try fields.decodeIfPresent(String.self, forKey: .icon)
+        iconVariants = (try? fields.decode([String: OptionalIconValue].self, forKey: .iconVariants))?
+            .compactMapValues(\.path)
+        iconAnimation = (try? fields.decode([String: OptionalIconFormats].self, forKey: .iconAnimation))?
+            .compactMapValues(\.paths)
         type = try fields.decodeIfPresent(AnalyzerSourceType.self, forKey: .type)
         subtitles = try fields.decodeIfPresent([String: String].self, forKey: .subtitles)
         country = AnalyzerSourceChoices.countryCode(try? fields.decode(String.self, forKey: .country))
         location = try? fields.decode([Double].self, forKey: .location)
         serviceAreas = try? fields.decode([AnalyzerServiceArea].self, forKey: .serviceAreas)
         feedImports = try? fields.decode([AnalyzerFeedImport].self, forKey: .feedImports)
+    }
+}
+
+private struct OptionalIconValue: Decodable {
+    let path: String?
+
+    init(from decoder: Decoder) throws {
+        path = try? decoder.singleValueContainer().decode(String.self)
+    }
+}
+
+private struct OptionalIconFormats: Decodable {
+    let paths: [String: String]?
+
+    init(from decoder: Decoder) throws {
+        paths = (try? decoder.singleValueContainer().decode([String: OptionalIconValue].self))?
+            .compactMapValues(\.path)
     }
 }
 
@@ -273,8 +296,9 @@ final class AnalyzerSourceRegistry {
     init(defaults: UserDefaults = .standard, session: URLSession = .shared) {
         self.defaults = defaults
         self.session = session
-        sources = defaults.data(forKey: Self.cachedDocumentDefaultsKey)
+        let restored = defaults.data(forKey: Self.cachedDocumentDefaultsKey)
             .flatMap { try? Self.decodeV2($0).sources } ?? Self.bundledSources
+        sources = Self.withBundledIconPreview(restored)
     }
 
     func displayName(forHost host: String) -> String {
@@ -306,7 +330,7 @@ final class AnalyzerSourceRegistry {
             }
 
             let document = try Self.decodeV2(data)
-            sources = document.sources
+            sources = Self.withBundledIconPreview(document.sources)
             lastError = nil
             if let encoded = try? JSONEncoder().encode(document) {
                 defaults.set(encoded, forKey: Self.cachedDocumentDefaultsKey)
@@ -343,6 +367,23 @@ final class AnalyzerSourceRegistry {
             throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "A version 2 source registry is required."))
         }
         return document
+    }
+
+    // Let device builds preview the bundled artwork while the live registry still has the legacy icon.
+    private static func withBundledIconPreview(_ sources: [AnalyzerSource]) -> [AnalyzerSource] {
+        #if DEBUG
+        guard !sources.isEmpty, let preview = bundledSources.first(where: { $0.id == "meshtexas" }) else { return sources }
+        return sources.map { source in
+            guard source.id == preview.id,
+                  source.host.caseInsensitiveCompare(preview.host) == .orderedSame else { return source }
+            var source = source
+            source.iconVariants = source.iconVariants ?? preview.iconVariants
+            source.iconAnimation = source.iconAnimation ?? preview.iconAnimation
+            return source
+        }
+        #else
+        return sources
+        #endif
     }
 
     private static var bundledSources: [AnalyzerSource] {

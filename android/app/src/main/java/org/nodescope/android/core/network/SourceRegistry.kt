@@ -43,10 +43,14 @@ fun decodeSourceRegistry(raw: String): SourceDocument {
                 val location = coordinates?.mapNotNull {
                     (it as? JsonPrimitive)?.takeUnless { number -> number.isString }?.doubleOrNull
                 }?.takeIf { it.size == coordinates.size }
-                val legacyFields = JsonObject(fields - "country" - "location")
+                val legacyFields = JsonObject(fields - "country" - "location" - "iconVariants" - "iconAnimation")
                 protocolJson.decodeFromJsonElement(AnalyzerSource.serializer(), legacyFields).copy(
                     country = AnalyzerSourceChoices.countryCode(country),
                     location = location,
+                    iconVariants = (fields["iconVariants"] as? JsonObject)?.iconPaths(),
+                    iconAnimation = (fields["iconAnimation"] as? JsonObject)?.mapNotNull { (theme, value) ->
+                        (value as? JsonObject)?.iconPaths()?.let { theme to it }
+                    }?.toMap(),
                 )
             }
         }.getOrNull() ?: continue
@@ -61,3 +65,8 @@ fun decodeSourceRegistry(raw: String): SourceDocument {
 fun decodeSourceRegistryV2(raw: String): SourceDocument =
     decodeSourceRegistry(raw).also { require(it.version == 2) { "A version 2 source registry is required." } }
 
+
+
+private fun JsonObject.iconPaths(): Map<String, String> = mapNotNull { (key, value) ->
+    (value as? JsonPrimitive)?.takeIf { it.isString }?.let { key to it.content }
+}.toMap()

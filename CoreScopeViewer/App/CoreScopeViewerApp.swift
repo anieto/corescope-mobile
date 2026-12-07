@@ -319,7 +319,9 @@ private final class WebLinkWindow {
             presenter = presented
         }
         guard presenter.viewIfLoaded?.window != nil, !presenter.isBeingDismissed else { return false }
-        presenter.present(SFSafariViewController(url: url), animated: true)
+        let browser = SFSafariViewController(url: url)
+        browser.modalPresentationStyle = .pageSheet
+        presenter.present(browser, animated: true)
         return true
     }
 }

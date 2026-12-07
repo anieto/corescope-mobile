@@ -1,5 +1,6 @@
 package org.nodescope.android.app
 
+import org.nodescope.android.BuildConfig
 import org.nodescope.android.core.network.analyzerErrorText
 
 import org.nodescope.android.core.design.UiText
@@ -120,11 +121,11 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         }
         viewModelScope.launch {
             val cached = container.preferences.values.first().registry
-            cached?.let { parseSources(it)?.let { sourceState.value = it.sources } }
+            cached?.let { parseSources(it)?.let { sourceState.value = withBundledIconPreview(it.sources) } }
             try {
                 val raw = container.client.read(SOURCE_REGISTRY_URL.toHttpUrl())
                 parseSources(raw)?.let {
-                    sourceState.value = it.sources
+                    sourceState.value = withBundledIconPreview(it.sources)
                     container.preferences.cacheRegistry(raw)
                 }
             } catch (e: CancellationException) { throw e } catch (_: Exception) {
@@ -132,6 +133,20 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
             }
         }
     }
+    // Preview the bundled artwork without replacing the live directory or changing analyzer selection.
+    private fun withBundledIconPreview(sources: List<AnalyzerSource>): List<AnalyzerSource> {
+        if (!BuildConfig.DEBUG) return sources
+        val preview = container.bundledSources.sources.firstOrNull { it.id == "meshtexas" } ?: return sources
+        return sources.map { source ->
+            if (source.id == preview.id && source.host.equals(preview.host, ignoreCase = true)) {
+                source.copy(
+                    iconVariants = source.iconVariants ?: preview.iconVariants,
+                    iconAnimation = source.iconAnimation ?: preview.iconAnimation,
+                )
+            } else source
+        }
+    }
+
     private fun parseSources(raw: String): SourceDocument? = runCatching {
         decodeSourceRegistryV2(raw).let { document ->
             document.copy(sources = document.sources.filter {

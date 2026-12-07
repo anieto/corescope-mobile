@@ -256,7 +256,12 @@ struct AnalyzerSourcePickerScreen: View {
                 }
             }
         } footer: {
-            Text("NodeScope uses your location while the app is open and the home area you set to tell when you’re traveling. When you’re away, it can suggest a local analyzer to try temporarily. Your home area stays on this device, and NodeScope keeps your saved source, region, and filters ready for when you switch back.")
+            VStack(alignment: .leading, spacing: 12) {
+                Text("NodeScope uses your location while the app is open and the home area you set to tell when you’re traveling. When you’re away, it can suggest a local analyzer to try temporarily. Your home area stays on this device, and NodeScope keeps your saved source, region, and filters ready for when you switch back.")
+                Link("How Mesh Roaming works", destination: URL(string: "https://nodescope.app/mesh-roaming/")!)
+                    .font(.subheadline)
+                    .frame(minHeight: 44, alignment: .leading)
+            }
         }
         .instrumentListRows(colorScheme: colorScheme)
     }
@@ -389,7 +394,11 @@ struct AnalyzerSourcePickerScreen: View {
             ContentUnavailableView.search(text: query)
                 .instrumentListRows(colorScheme: colorScheme)
         }
+        let userCountry = choices.userCountry
         let regions = groups.keys.sorted {
+            if let userCountry, ($0.countryCode == userCountry) != ($1.countryCode == userCountry) {
+                return $0.countryCode == userCountry
+            }
             if ($0.countryCode == nil) != ($1.countryCode == nil) { return $0.countryCode != nil }
             let comparison = $0.countryName(in: locale).localizedStandardCompare($1.countryName(in: locale))
             if comparison != .orderedSame { return comparison == .orderedAscending }

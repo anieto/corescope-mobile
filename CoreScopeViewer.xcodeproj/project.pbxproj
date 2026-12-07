@@ -196,6 +196,7 @@
 		31E0058C309A53F200178350 /* CoverageStudy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31E0058B309A53F200178350 /* CoverageStudy.swift */; };
 		31E0058E309A54A400178350 /* CoverageStudyPublication.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31E0058D309A54A400178350 /* CoverageStudyPublication.swift */; };
 		31E00590309A54BC00178350 /* CoverageStudyPublicationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31E0058F309A54BC00178350 /* CoverageStudyPublicationTests.swift */; };
+		BA0197E3022A461BBED90F02 /* icons in Resources */ = {isa = PBXBuildFile; fileRef = BA0197E3022A461BBED90F01 /* icons */; };
 		31E24AAD307DB13E00C096A7 /* sources-v2.json in Resources */ = {isa = PBXBuildFile; fileRef = 31E24AAC307DB13E00C096A7 /* sources-v2.json */; };
 		36723298AC874EAC5903B976 /* Monaspace-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = CCC3EF3BCC40156BFEC23CAA /* Monaspace-OFL.txt */; };
 		367D92626A31391FE48F86D8 /* DistanceFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 235873A5D91CB7811DDE491B /* DistanceFormat.swift */; };
@@ -531,6 +532,7 @@
 		31E0058B309A53F200178350 /* CoverageStudy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoverageStudy.swift; sourceTree = "<group>"; };
 		31E0058D309A54A400178350 /* CoverageStudyPublication.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoverageStudyPublication.swift; sourceTree = "<group>"; };
 		31E0058F309A54BC00178350 /* CoverageStudyPublicationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoverageStudyPublicationTests.swift; sourceTree = "<group>"; };
+		BA0197E3022A461BBED90F01 /* icons */ = {isa = PBXFileReference; lastKnownFileType = folder; name = icons; path = "shared/analyzer-sources/icons"; sourceTree = SOURCE_ROOT; };
 		31E24AAC307DB13E00C096A7 /* sources-v2.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "sources-v2.json"; sourceTree = "<group>"; };
 		32A0B4E835C764626FE71370 /* AnalyzerSourceLogo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyzerSourceLogo.swift; sourceTree = "<group>"; };
 		337A26298DCC58F810DC2DD4 /* NodeCheckRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NodeCheckRules.swift; sourceTree = "<group>"; };
@@ -932,6 +934,7 @@
 		A82C0A1F37D0CAD5AEB38BF5 /* Resources */ = {
 			isa = PBXGroup;
 			children = (
+				BA0197E3022A461BBED90F01 /* icons */,
 				31E24AAC307DB13E00C096A7 /* sources-v2.json */,
 				A721398B667843B997EAAC17 /* shared/analyzer-sources/us-state-boundaries.json */,
 				D05C0BE10000000000000002 /* shared/analyzer-sources/texas-boundary.json */,
@@ -1278,6 +1281,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				F18120000000000000000004 /* shared/rf-engine/licenses/kp1812.txt in Resources */,
+				BA0197E3022A461BBED90F02 /* icons in Resources */,
 				31E24AAD307DB13E00C096A7 /* sources-v2.json in Resources */,
 				A721398B667843B997EAAC18 /* shared/analyzer-sources/us-state-boundaries.json in Resources */,
 				D05C0BE10000000000000001 /* shared/analyzer-sources/texas-boundary.json in Resources */,
@@ -1621,7 +1625,7 @@
 				CODE_SIGN_ENTITLEMENTS = CoreScopeViewer/NodeScopeStaging.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				DEVELOPMENT_TEAM = CW335GEDYX;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = CoreScopeViewer/Info.plist;
@@ -1679,7 +1683,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = MyNodesPrototype/MyNodesPrototype.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				DEVELOPMENT_TEAM = CW335GEDYX;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = MyNodesPrototype/Info.plist;
@@ -1849,7 +1853,7 @@
 				CODE_SIGN_ENTITLEMENTS = CoreScopeViewer/NodeScopeProduction.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				DEVELOPMENT_TEAM = CW335GEDYX;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = CoreScopeViewer/Info.plist;
@@ -1887,7 +1891,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = MyNodesPrototype/MyNodesPrototype.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				DEVELOPMENT_TEAM = CW335GEDYX;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = MyNodesPrototype/Info.plist;

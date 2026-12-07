@@ -14,13 +14,22 @@ import android.content.Intent
 import android.content.Context
 import android.content.ActivityNotFoundException
 import android.Manifest
+import android.animation.ValueAnimator
+import android.database.ContentObserver
+import android.graphics.drawable.Animatable
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.widget.ImageView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.ImageBitmap
 import org.nodescope.android.core.storage.SourceIcons
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -36,6 +45,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
+import org.nodescope.android.core.storage.iconCandidates
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -46,6 +64,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.nodescope.android.R
 import org.nodescope.android.core.design.MonaspaceNeon
@@ -179,7 +198,7 @@ internal fun CommunitySourceRow(source: AnalyzerSource, currentHost: String, sav
         colors = meshCardColors(),
         modifier = Modifier.fillMaxWidth().semantics { selected = current }) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SourceLogo(source, icons)
+            SourceLogo(source, icons, size = 56.dp)
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(source.name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium)
@@ -298,12 +317,58 @@ private fun requestCommunitySource(context: Context, country: String) {
 
 /** The community's logo from the registry; the generic symbol when it has none or it can't load. */
 @Composable
-internal fun SourceLogo(source: AnalyzerSource, icons: SourceIcons?) {
-    val logo by produceState<ImageBitmap?>(null, source.icon, icons) { value = icons?.load(source.icon) }
-    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-        logo?.let { Image(it, null, Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))) }
-            ?: Icon(if (source.isDefault) Icons.Outlined.Stars else Icons.Outlined.SettingsInputAntenna, null,
+internal fun SourceLogo(source: AnalyzerSource, icons: SourceIcons?, size: Dp = 40.dp) {
+    val context = LocalContext.current
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val motion by produceState(ValueAnimator.areAnimatorsEnabled(), context) {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) { value = ValueAnimator.areAnimatorsEnabled() }
+        }
+        val resolver = context.contentResolver
+        resolver.registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, observer)
+        value = ValueAnimator.areAnimatorsEnabled()
+        awaitDispose { resolver.unregisterContentObserver(observer) }
+    }
+    var visible by remember { mutableStateOf(false) }
+    val animate = Build.VERSION.SDK_INT >= 28 && visible && motion && lifecycle.isAtLeast(Lifecycle.State.RESUMED)
+    val paths = source.iconCandidates(MaterialTheme.colorScheme.background.luminance() < 0.5f, animate)
+    val loaded by produceState<Pair<String, Drawable>?>(null, paths, icons) {
+        value = paths.firstNotNullOfOrNull { path -> icons?.loadDrawable(path)?.let { path to it } }
+    }
+    val drawable = loaded?.takeIf { it.first in paths }?.second
+    Box(
+        Modifier.size(size).onGloballyPositioned { coordinates ->
+            val bounds = coordinates.boundsInWindow()
+            visible = bounds.width > 0 && bounds.height > 0
+        },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (drawable is BitmapDrawable) {
+            val bitmap = remember(drawable) { drawable.bitmap.asImageBitmap() }
+            Image(bitmap, null, Modifier.fillMaxSize().clip(RoundedCornerShape(size / 4)))
+        } else if (drawable != null) {
+            AndroidView(
+                factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.FIT_CENTER } },
+                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(size / 4)),
+                update = { view ->
+                    if (view.drawable !== drawable) {
+                        (view.drawable as? Animatable)?.stop()
+                        view.setImageDrawable(drawable)
+                    }
+                    (drawable as? Animatable)?.let {
+                        if (animate && !it.isRunning) it.start()
+                        if (!animate && it.isRunning) it.stop()
+                    }
+                },
+                onRelease = { view ->
+                    (view.drawable as? Animatable)?.stop()
+                    view.setImageDrawable(null)
+                },
+            )
+        } else {
+            Icon(if (source.isDefault) Icons.Outlined.Stars else Icons.Outlined.SettingsInputAntenna, null,
                 tint = if (source.isDefault) Color(0xFFE0A100) else MaterialTheme.colorScheme.primary)
+        }
     }
 }
 

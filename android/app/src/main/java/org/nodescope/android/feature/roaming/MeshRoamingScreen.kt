@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -50,6 +51,7 @@ fun MeshRoamingScreen(model: AppViewModel, preferences: AppPreferences) {
     val saving by model.saving.collectAsStateWithLifecycle()
     val error by model.roamingError.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
     val locale = LocalConfiguration.current.locales[0]
     val coroutine = rememberCoroutineScope()
     val other = stringResource(R.string.roaming_other)
@@ -112,10 +114,13 @@ fun MeshRoamingScreen(model: AppViewModel, preferences: AppPreferences) {
             regions.distinct().map { it to source }
         }
     }
-    val groups = remember(entries, locale, other) {
+    val userCountry = AnalyzerSourceChoices.countryCode(Locale.getDefault().country)
+    val groups = remember(entries, locale, other, userCountry) {
         val collator = java.text.Collator.getInstance(locale)
         entries.groupBy({ it.first }, { it.second }).entries.sortedWith { first, second ->
-            if ((first.key.country == null) != (second.key.country == null)) {
+            if (userCountry != null && (first.key.country == userCountry) != (second.key.country == userCountry)) {
+                if (first.key.country == userCountry) -1 else 1
+            } else if ((first.key.country == null) != (second.key.country == null)) {
                 if (first.key.country == null) 1 else -1
             } else collator.compare(first.key.label(locale, other), second.key.label(locale, other))
         }
@@ -231,6 +236,12 @@ fun MeshRoamingScreen(model: AppViewModel, preferences: AppPreferences) {
                         OutlinedButton(onClick = { homeQuery = ""; homeSheet = true }) {
                             Text(stringResource(if (travel.home == null) R.string.roaming_choose_home else R.string.roaming_change_home))
                         }
+                    }
+                }
+                item {
+                    HorizontalDivider(Modifier.padding(top = 8.dp))
+                    TextButton(onClick = { uriHandler.openUri("https://nodescope.app/mesh-roaming/") }) {
+                        Text(stringResource(R.string.roaming_guide), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
