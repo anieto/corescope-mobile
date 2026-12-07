@@ -59,8 +59,8 @@ android {
         applicationId = appPackage
         minSdk = 26
         targetSdk = 36
-        versionCode = 41
-        versionName = "1.0.0"
+        versionCode = 42
+        versionName = "1.0.1"
         buildConfigField("String", "CARTO_API_KEY", "\"" + cartoKey.replace("\\", "\\\\").replace("\"", "\\\"") + "\"")
         buildConfigField("boolean", "MAPS_CONFIGURED", cartoKey.isNotBlank().toString())
         buildConfigField("boolean", "GOOGLE_MAPS_CONFIGURED", googleMapsKey.isNotBlank().toString())
