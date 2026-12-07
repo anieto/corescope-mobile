@@ -136,6 +136,57 @@ class CoreScopeAccountSyncTest {
         client.removeRepeaterClaim(a)
     }
 
+    @Test fun reviewsRepeaterClaimRequestsWithoutStartingAnOriginCooldown() = runBlocking {
+        val details = """{"pubkey":"$a","revision":1,"gainDbi":4,"notes":"","claimedByMe":true,"canEdit":true,"claimers":[]"""
+        val row = """{"pubkey":"$a","name":"Roof","known":true"""
+        val requests = ""","claimRequests":[{"userId":42,"displayName":"Pat","requestedAt":"2026-12-04T12:00:00Z"}]"""
+        var status = 200
+        var body = "$details}"
+        var lastRequest: Request? = null
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            lastRequest = request
+            val isAccount = request.url.encodedPath == "/api/auth/me"
+            val response = if (isAccount) """{"id":7,"email":"fixture@example.test","displayName":"Test","csrfToken":"test-csrf"}""" else body
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+                .code(if (isAccount) 200 else status).message("Fixture")
+                .header("Retry-After", "3600").body(response.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val client = CoreScopeAccountClient("https://claim-review.fixture/".toHttpUrl(), cookie = "test-session", http = http)
+        assertTrue(client.repeaterDetails(a).claimRequests.isEmpty())
+        body = "$details$requests}"
+        val review = AccountClaimRequest(42, "Pat", "2026-12-04T12:00:00Z")
+        assertEquals(listOf(review), client.repeaterDetails(a).claimRequests)
+        body = """{"repeaters":[$row}]}"""
+        assertTrue(client.repeaters().repeaters.single().claimRequests.isEmpty())
+        body = """{"repeaters":[$row$requests}]}"""
+        assertEquals(listOf(review), client.repeaters().repeaters.single().claimRequests)
+
+        body = "$details}"
+        for (action in listOf("approve", "decline")) {
+            suspend fun submit() = if (action == "approve") client.approveClaimRequest(a.uppercase(), 42)
+                else client.declineClaimRequest(a.uppercase(), 42)
+            status = 200
+            assertEquals(a, (submit() as AccountClaimReviewOutcome.Done).details.pubkey)
+            assertEquals("POST", lastRequest?.method)
+            assertEquals("/api/repeaters/$a/claim-requests/42/$action", lastRequest?.url?.encodedPath)
+            assertEquals(0L, lastRequest?.body?.contentLength())
+            status = 404
+            assertEquals(AccountClaimReviewOutcome.Gone, submit())
+            status = 403
+            assertEquals(AccountClaimReviewOutcome.ReviewInBrowser, submit())
+            status = 429
+            try {
+                submit()
+                fail("Expected a rate-limited review")
+            } catch (error: BeaconApiException.RateLimited) {
+                assertTrue(error.untilMillis > System.currentTimeMillis())
+            }
+            status = 200
+            assertEquals(a, client.repeaterDetails(a).pubkey)
+        }
+    }
+
     @Test fun accountNamespacesSeparateUsersAndSources() {
         val one = CoreScopeAccountSelectionState.key("https://one/", 1)
         val two = CoreScopeAccountSelectionState.key("https://one/", 2)

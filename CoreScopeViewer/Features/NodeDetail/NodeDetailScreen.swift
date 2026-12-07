@@ -26,6 +26,8 @@ struct NodeDetailScreen: View {
     @State private var repeaterClient: CoreScopeAccountClient?
     @State private var showsRepeaterManagement = false
     @State private var showsClaimConfirmation = false
+    @State private var claimReviewClient: CoreScopeAccountClient?
+    @State private var claimReviews: [AccountClaimRequest] = []
     @State private var requestClient: CoreScopeAccountClient?
     @State private var claimPending = false
     @State private var claimBusy = false
@@ -146,6 +148,16 @@ struct NodeDetailScreen: View {
                     .disabled(claimBusy)
                 }
                 if let claimError { Text(claimError).foregroundStyle(.secondary) }
+
+                if let claimReviewClient {
+                    RepeaterClaimReviewList(client: claimReviewClient, key: displayedNode.publicKey, requests: claimReviews) { details in
+                        guard self.claimReviewClient === claimReviewClient,
+                              details.pubkey.caseInsensitiveCompare(displayedNode.publicKey) == .orderedSame else { return }
+                        claimReviews = details.pendingClaimReviews
+                        repeaterClient = details.claimedByMe && details.canEdit ? claimReviewClient : nil
+                        Task { await refreshRepeaterMetadata(force: true) }
+                    }
+                }
 
                 nodeVisionActions
 
@@ -390,6 +402,8 @@ struct NodeDetailScreen: View {
     }
 
     private func refreshRepeaterActions() async {
+        claimReviewClient = nil
+        claimReviews = []
         repeaterClient = nil
         requestClient = nil
         claimPending = false
@@ -400,6 +414,8 @@ struct NodeDetailScreen: View {
            (try? await client.supportsRepeaterManagement()) == true,
            let details = try? await client.repeaterDetails(displayedNode.publicKey) {
             guard !Task.isCancelled, sourceID == settings.sourceSession.id, url == coreScopeRepeaterURL else { return }
+            claimReviewClient = client
+            claimReviews = details.pendingClaimReviews
             if details.isClaimPending || (!details.claimedByMe && details.needsClaimApproval) {
                 requestClient = client
                 claimPending = details.isClaimPending

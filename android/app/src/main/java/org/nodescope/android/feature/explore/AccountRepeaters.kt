@@ -12,7 +12,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -27,6 +29,9 @@ import org.nodescope.android.core.design.parseDecimalInput
 import org.nodescope.android.core.design.relativeTime
 import org.nodescope.android.core.model.parseInstant
 import org.nodescope.android.core.network.AccountException
+import org.nodescope.android.core.network.AccountClaimRequest
+import org.nodescope.android.core.network.AccountClaimReviewOutcome
+import org.nodescope.android.core.network.BeaconApiException
 import org.nodescope.android.core.network.AccountRepeater
 import org.nodescope.android.core.network.AccountRepeaterClaimOutcome
 import org.nodescope.android.core.network.AccountRepeatersResponse
@@ -135,6 +140,9 @@ internal fun AccountRepeatersSection(
                     Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(repeater.title, style = MaterialTheme.typography.titleMedium)
+                            if (repeater.claimRequests.isNotEmpty()) {
+                                Text(stringResource(R.string.repeater_review_count, repeater.claimRequests.size))
+                            }
                             if (!repeater.known || repeater.inactive) Text(stringResource(R.string.repeater_no_longer_listed))
                             val lastHeard = parseInstant(repeater.lastHeard)
                             Text(if (lastHeard == null) stringResource(R.string.repeater_never_heard)
@@ -163,6 +171,15 @@ internal fun AccountRepeatersSection(
                                         else stringResource(R.string.explore_add_favorite_node),
                                 )
                             }
+                        }
+                    }
+                }
+                key(repeater.pubkey) {
+                    RepeaterClaimReviews(client, repeater.pubkey, repeater.claimRequests) { details ->
+                        response = response?.let { current ->
+                            current.copy(repeaters = current.repeaters.map {
+                                if (it.pubkey == repeater.pubkey) it.copy(claimRequests = details.claimRequests) else it
+                            })
                         }
                     }
                 }
@@ -382,3 +399,103 @@ private fun RepeaterEditChoice(label: Int, value: String, enabled: Boolean, choi
 internal fun formatRepeaterRequestDate(date: Instant, locale: Locale): String =
     DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
         .withZone(ZoneId.systemDefault()).format(date)
+
+private data class ClaimReviewDecision(val request: AccountClaimRequest, val approve: Boolean)
+
+@Composable
+internal fun RepeaterClaimReviews(
+    client: CoreScopeAccountClient,
+    publicKey: String,
+    requests: List<AccountClaimRequest>,
+    onRefresh: (AccountRepeaterDetails) -> Unit,
+) {
+    var decision by remember(client, publicKey) { mutableStateOf<ClaimReviewDecision?>(null) }
+    var busy by remember(client, publicKey) { mutableStateOf(false) }
+    var browserRequest by remember(client, publicKey) { mutableStateOf<Int?>(null) }
+    var handledElsewhere by remember(client, publicKey) { mutableStateOf(false) }
+    var failure by remember(client, publicKey) { mutableStateOf<Int?>(null) }
+    val scope = rememberCoroutineScope()
+    val uriHandler = LocalUriHandler.current
+    val latestRefresh by rememberUpdatedState(onRefresh)
+    if (requests.isNotEmpty() || handledElsewhere || failure != null) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            requests.forEach { request ->
+                Column {
+                    Text(request.displayName, style = MaterialTheme.typography.titleSmall)
+                    parseInstant(request.requestedAt)?.let {
+                        Text(stringResource(R.string.repeater_review_asked, relativeTime(it)))
+                    }
+                    Row {
+                        TextButton(enabled = !busy, onClick = { decision = ClaimReviewDecision(request, true) }) {
+                            Text(stringResource(R.string.repeater_review_approve))
+                        }
+                        TextButton(enabled = !busy, onClick = { decision = ClaimReviewDecision(request, false) }) {
+                            Text(stringResource(R.string.repeater_review_decline), color = if (busy) Color.Unspecified else MaterialTheme.colorScheme.error)
+                        }
+                    }
+                    if (browserRequest == request.userId) {
+                        TextButton(onClick = {
+                            uriHandler.openUri(client.origin.newBuilder().fragment("/nodes/$publicKey").build().toString())
+                        }) { Text(stringResource(R.string.repeater_review_browser)) }
+                    }
+                }
+            }
+            if (handledElsewhere) Text(stringResource(R.string.repeater_review_gone))
+            failure?.let { Text(stringResource(it)) }
+        }
+    }
+    decision?.let { selected ->
+        val action = if (selected.approve) R.string.repeater_review_approve else R.string.repeater_review_decline
+        AlertDialog(
+            onDismissRequest = { decision = null },
+            title = {
+                Text(stringResource(if (selected.approve) R.string.repeater_review_confirm_approve
+                    else R.string.repeater_review_confirm_decline, selected.request.displayName))
+            },
+            text = {
+                Text(stringResource(if (selected.approve) R.string.repeater_review_approve_body else R.string.repeater_review_decline_body))
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    decision = null
+                    busy = true
+                    failure = null
+                    browserRequest = null
+                    handledElsewhere = false
+                    scope.launch {
+                        try {
+                            val outcome = if (selected.approve) client.approveClaimRequest(publicKey, selected.request.userId)
+                                else client.declineClaimRequest(publicKey, selected.request.userId)
+                            when (outcome) {
+                                is AccountClaimReviewOutcome.Done -> latestRefresh(outcome.details)
+                                AccountClaimReviewOutcome.Gone -> {
+                                    handledElsewhere = true
+                                    val details = try {
+                                        client.repeaterDetails(publicKey)
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (_: Exception) {
+                                        null
+                                    }
+                                    details?.let(latestRefresh)
+                                }
+                                AccountClaimReviewOutcome.ReviewInBrowser -> browserRequest = selected.request.userId
+                            }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: BeaconApiException.RateLimited) {
+                            failure = R.string.explore_this_server_is_limiting_requests_try_again_later
+                        } catch (_: Exception) {
+                            failure = R.string.repeater_request_failed
+                        } finally {
+                            busy = false
+                        }
+                    }
+                }) { Text(stringResource(action)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { decision = null }) { Text(stringResource(android.R.string.cancel)) }
+            },
+        )
+    }
+}

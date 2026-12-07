@@ -782,6 +782,9 @@ private struct AccountNodesCard: View {
                     rowLayout {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(repeater.title).font(.monaspace(.headline))
+                            if !repeater.pendingClaimReviews.isEmpty {
+                                Text("Pending requests: \(repeater.pendingClaimReviews.count)")
+                            }
                             if !repeater.known || repeater.inactive == true {
                                 Text("No longer in the node list")
                             }
@@ -829,6 +832,13 @@ private struct AccountNodesCard: View {
                             .disabled(paused)
                             .accessibilityLabel(isFavorite
                                 ? Text("Remove favorite \(repeater.title)") : Text("Add favorite node"))
+                        }
+                    }
+                    if let repeaterClient {
+                        RepeaterClaimReviewList(client: repeaterClient, key: key, requests: repeater.pendingClaimReviews) { details in
+                            guard self.repeaterClient === repeaterClient,
+                                  let index = repeaterResponse?.repeaters.firstIndex(where: { $0.pubkey == repeater.pubkey }) else { return }
+                            repeaterResponse?.repeaters[index].claimRequests = details.pendingClaimReviews
                         }
                     }
                 }
@@ -1223,4 +1233,101 @@ struct AccountRepeaterManagementSheet: View {
 
 func repeaterClaimDeclinedMessage(_ date: Date) -> String {
     String(localized: "Your request was declined. You can ask again on \(date.formatted(date: .abbreviated, time: .omitted)).")
+}
+
+struct RepeaterClaimReviewList: View {
+    let client: CoreScopeAccountClient
+    let key: String
+    let requests: [AccountClaimRequest]
+    let onRefresh: (AccountRepeaterDetails) -> Void
+    @State private var confirmation: Decision?
+    @State private var busy = false
+    @State private var browserRequest: Int?
+    @State private var handledElsewhere = false
+    @State private var errorMessage: String?
+
+    private struct Decision {
+        let request: AccountClaimRequest
+        let action: AccountClaimReviewAction
+
+        var title: String {
+            switch action {
+            case .approve: String(localized: "Approve \(request.displayName)?")
+            case .decline: String(localized: "Decline \(request.displayName)’s request?")
+            }
+        }
+    }
+
+    private var browserURL: URL? {
+        var components = URLComponents(url: client.origin, resolvingAgainstBaseURL: false)
+        components?.fragment = "/nodes/\(key)"
+        return components?.url
+    }
+
+    var body: some View {
+        Group {
+            if !requests.isEmpty || handledElsewhere || errorMessage != nil {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(requests) { request in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(request.displayName).font(.monaspace(.subheadline).weight(.semibold))
+                            Text("Asked \(request.requestedAt, style: .relative) ago").foregroundStyle(.secondary)
+                            HStack {
+                                Button("Approve") { confirmation = Decision(request: request, action: .approve) }
+                                Button("Decline", role: .destructive) { confirmation = Decision(request: request, action: .decline) }
+                            }
+                            .buttonStyle(.borderless)
+                            .disabled(busy)
+                            if browserRequest == request.id, let browserURL {
+                                Link("Review this request in your browser", destination: browserURL)
+                            }
+                        }
+                    }
+                    if handledElsewhere { Text("This request was already handled or withdrawn.").foregroundStyle(.secondary) }
+                    if let errorMessage { Text(errorMessage).foregroundStyle(.secondary) }
+                }
+            }
+        }
+        .font(.subheadline)
+        .confirmationDialog(confirmation?.title ?? "", isPresented: Binding(
+            get: { confirmation != nil }, set: { if !$0 { confirmation = nil } }
+        ), titleVisibility: .visible, presenting: confirmation) { decision in
+            if decision.action == .approve {
+                Button("Approve") { Task { await review(decision) } }
+            } else {
+                Button("Decline", role: .destructive) { Task { await review(decision) } }
+            }
+        } message: { decision in
+            if decision.action == .approve {
+                Text("They’ll be able to edit this repeater’s details, like the other maintainers.")
+            } else {
+                Text("They can ask again after 7 days.")
+            }
+        }
+    }
+
+    private func review(_ decision: Decision) async {
+        guard !busy else { return }
+        busy = true
+        defer { busy = false }
+        errorMessage = nil
+        handledElsewhere = false
+        browserRequest = nil
+        do {
+            let outcome = switch decision.action {
+            case .approve: try await client.approveClaimRequest(key, userID: decision.request.id)
+            case .decline: try await client.declineClaimRequest(key, userID: decision.request.id)
+            }
+            switch outcome {
+            case .done(let details): onRefresh(details)
+            case .gone:
+                handledElsewhere = true
+                if let details = try? await client.repeaterDetails(key) { onRefresh(details) }
+            case .reviewInBrowser: browserRequest = decision.request.id
+            }
+        } catch {
+            guard !Task.isCancelled else { return }
+            errorMessage = error.localizedDescription
+        }
+    }
 }

@@ -422,6 +422,18 @@ fun NodeDetailScreen(
                 Text(stringResource(if (needsApproval) R.string.repeater_request_to_maintain else R.string.repeater_claim))
             }
         }
+        if (repeaterClient != null) {
+            item(key = "claim-reviews:$host:$publicKey") {
+                org.nodescope.android.feature.explore.RepeaterClaimReviews(
+                    repeaterClient, publicKey, repeaterDetails?.claimRequests.orEmpty(),
+                ) { details ->
+                    repeaterDetails = details
+                    if (model != null) scope.launch {
+                        metadata.value = model.repeaterMetadata(host, publicKey, force = true)
+                    }
+                }
+            }
+        }
         declinedUntil?.let { date ->
             item { Text(stringResource(R.string.repeater_claim_declined, formatRepeaterRequestDate(date, locale))) }
         }

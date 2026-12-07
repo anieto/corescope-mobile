@@ -509,6 +509,71 @@ struct CoreScopeAccountSyncTests {
         #expect(fixture.requests.last?.httpMethod == "DELETE")
     }
 
+    @Test func reviewsRepeaterClaimRequestsWithoutStartingAnOriginCooldown() async throws {
+        let fixture = AccountFixture()
+        AccountFixtureProtocol.fixture = fixture
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [AccountFixtureProtocol.self]
+        let client = try CoreScopeAccountClient(origin: #require(URL(string: "https://claim-review.fixture")),
+            configuration: configuration, cookie: "session")
+        let details = """
+            {"pubkey":"\(a)","revision":1,"gainDbi":4,"notes":"","claimedByMe":true,"canEdit":true,"claimers":[]
+            """
+        let row = """
+            {"pubkey":"\(a)","name":"Roof","known":true,"comaintainers":[]
+            """
+        let requests = #","claimRequests":[{"userId":42,"displayName":"Pat","requestedAt":"2026-12-04T12:00:00Z"}]"#
+
+        fixture.response = Data((details + "}").utf8)
+        #expect(try await client.repeaterDetails(a).pendingClaimReviews.isEmpty)
+        fixture.response = Data((details + requests + "}").utf8)
+        let review = try #require(try await client.repeaterDetails(a).pendingClaimReviews.first)
+        #expect(review.userId == 42)
+        #expect(review.displayName == "Pat")
+        let expectedDate = try Date.ISO8601FormatStyle().parse("2026-12-04T12:00:00Z")
+        #expect(review.requestedAt == expectedDate)
+
+        fixture.response = Data(("{\"repeaters\":[" + row + "}]}").utf8)
+        #expect(try await client.repeaters().repeaters.first?.pendingClaimReviews.isEmpty == true)
+        fixture.response = Data(("{\"repeaters\":[" + row + requests + "}]}").utf8)
+        #expect(try await client.repeaters().repeaters.first?.pendingClaimReviews.first?.userId == 42)
+
+        fixture.response = Data((details + "}").utf8)
+        for action in [AccountClaimReviewAction.approve, .decline] {
+            func submit() async throws -> AccountClaimReviewOutcome {
+                switch action {
+                case .approve: try await client.approveClaimRequest(a.uppercased(), userID: 42)
+                case .decline: try await client.declineClaimRequest(a.uppercased(), userID: 42)
+                }
+            }
+            fixture.code = 200
+            guard case .done(let updated) = try await submit() else {
+                Issue.record("Expected updated repeater details"); return
+            }
+            #expect(updated.pubkey == a)
+            #expect(fixture.requests.last?.httpMethod == "POST")
+            #expect(fixture.requests.last?.url?.path == "/api/repeaters/\(a)/claim-requests/42/\(action.rawValue)")
+            fixture.code = 404
+            guard case .gone = try await submit() else {
+                Issue.record("Expected a gone request"); return
+            }
+            fixture.code = 403
+            guard case .reviewInBrowser = try await submit() else {
+                Issue.record("Expected browser fallback"); return
+            }
+            fixture.code = 429
+            fixture.headers = ["Retry-After": "3600"]
+            do {
+                _ = try await submit()
+                Issue.record("Expected rate limiting")
+            } catch BeaconAPIError.rateLimited(let until) {
+                #expect(until > .now)
+            }
+            fixture.code = 200
+            #expect(try await client.repeaterDetails(a).pubkey == a)
+        }
+    }
+
 }
 
 private final class AccountFixture: @unchecked Sendable {

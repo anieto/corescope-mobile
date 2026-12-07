@@ -2177,4 +2177,14 @@
     <string name="repeater_request_pending">Solicitud pendiente</string>
     <string name="repeater_requested_on">Solicitud enviada el %1$s</string>
     <string name="repeater_claim_declined">Tu solicitud fue rechazada. Puedes volver a solicitarlo el %1$s.</string>
+    <string name="repeater_review_approve">Aprobar</string>
+    <string name="repeater_review_decline">Rechazar</string>
+    <string name="repeater_review_count">Solicitudes pendientes: %1$d</string>
+    <string name="repeater_review_asked">Solicitó %1$s</string>
+    <string name="repeater_review_confirm_approve">¿Aprobar a %1$s?</string>
+    <string name="repeater_review_confirm_decline">¿Rechazar la solicitud de %1$s?</string>
+    <string name="repeater_review_approve_body">Podrá editar los detalles de este repetidor, igual que los demás responsables.</string>
+    <string name="repeater_review_decline_body">Podrá volver a solicitarlo después de 7 días.</string>
+    <string name="repeater_review_browser">Revisar esta solicitud en el navegador</string>
+    <string name="repeater_review_gone">Esta solicitud ya se resolvió o se retiró.</string>
 </resources>

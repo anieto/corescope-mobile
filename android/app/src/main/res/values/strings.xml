@@ -2163,4 +2163,14 @@
     <string name="repeater_request_pending">Request pending</string>
     <string name="repeater_requested_on">Requested on %1$s</string>
     <string name="repeater_claim_declined">Your request was declined. You can ask again on %1$s.</string>
+    <string name="repeater_review_approve">Approve</string>
+    <string name="repeater_review_decline">Decline</string>
+    <string name="repeater_review_count">Pending requests: %1$d</string>
+    <string name="repeater_review_asked">Asked %1$s</string>
+    <string name="repeater_review_confirm_approve">Approve %1$s?</string>
+    <string name="repeater_review_confirm_decline">Decline %1$s’s request?</string>
+    <string name="repeater_review_approve_body">They’ll be able to edit this repeater’s details, like the other maintainers.</string>
+    <string name="repeater_review_decline_body">They can ask again after 7 days.</string>
+    <string name="repeater_review_browser">Review this request in your browser</string>
+    <string name="repeater_review_gone">This request was already handled or withdrawn.</string>
 </resources>

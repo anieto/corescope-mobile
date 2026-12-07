@@ -105,7 +105,26 @@ enum AccountSessionKeychain {
     }
 }
 
+struct AccountClaimRequest: Decodable, Identifiable, Sendable {
+    let userId: Int
+    let displayName: String
+    let requestedAt: Date
+    var id: Int { userId }
+}
+
+enum AccountClaimReviewOutcome: Sendable {
+    case done(AccountRepeaterDetails)
+    case gone
+    case reviewInBrowser
+}
+
+enum AccountClaimReviewAction: String, Sendable {
+    case approve, decline
+}
+
 struct AccountRepeater: Decodable, Identifiable, Sendable {
+    var claimRequests: [AccountClaimRequest]?
+    var pendingClaimReviews: [AccountClaimRequest] { claimRequests ?? [] }
     let pubkey: String
     let name: String
     let known: Bool
@@ -126,7 +145,7 @@ struct AccountRepeaterRequest: Decodable, Identifiable, Sendable {
 }
 
 struct AccountRepeatersResponse: Decodable, Sendable {
-    let repeaters: [AccountRepeater]
+    var repeaters: [AccountRepeater]
     private let requested: [AccountRepeaterRequest]?
     var pendingRequests: [AccountRepeaterRequest] { requested ?? [] }
     var isEmpty: Bool { repeaters.isEmpty && pendingRequests.isEmpty }
@@ -137,6 +156,8 @@ enum AccountRepeaterClaimOutcome: Sendable {
 }
 
 struct AccountRepeaterDetails: Decodable, Sendable {
+    private let claimRequests: [AccountClaimRequest]?
+    var pendingClaimReviews: [AccountClaimRequest] { claimRequests ?? [] }
     let pubkey: String
     let revision: Int64
     let heightM: Double?
@@ -241,6 +262,26 @@ actor CoreScopeAccountClient {
         return try decodeRepeater(await request(path + "/info"), key: key)
     }
 
+    func approveClaimRequest(_ key: String, userID: Int) async throws -> AccountClaimReviewOutcome {
+        try await reviewClaimRequest(key, userID: userID, action: .approve)
+    }
+
+    func declineClaimRequest(_ key: String, userID: Int) async throws -> AccountClaimReviewOutcome {
+        try await reviewClaimRequest(key, userID: userID, action: .decline)
+    }
+
+    private func reviewClaimRequest(_ key: String, userID: Int, action: AccountClaimReviewAction) async throws -> AccountClaimReviewOutcome {
+        let path = try repeaterPath(key) + "/claim-requests/\(userID)/\(action.rawValue)"
+        let user = try await me()
+        let response = try await requestResponse(path, method: "POST", csrf: user.csrfToken, claimReview: true)
+        switch response.status {
+        case 200: return .done(try decodeRepeater(response.data, key: key))
+        case 404: return .gone
+        case 403: return .reviewInBrowser
+        default: throw CoreScopeAccountError.response
+        }
+    }
+
     func claimRepeater(_ key: String) async throws -> AccountRepeaterClaimOutcome {
         struct Declined: Decodable { let retryAt: Date }
         let path = try repeaterPath(key) + "/claim"
@@ -286,7 +327,7 @@ actor CoreScopeAccountClient {
     }
 
     private func decodeRepeater(_ data: Data, key: String) throws -> AccountRepeaterDetails {
-        let details = try JSONDecoder().decode(AccountRepeaterDetails.self, from: data)
+        let details = try APIClient.makeDecoder().decode(AccountRepeaterDetails.self, from: data)
         guard details.pubkey.caseInsensitiveCompare(key) == .orderedSame, details.revision >= 0 else {
             throw CoreScopeAccountError.response
         }
@@ -381,7 +422,7 @@ actor CoreScopeAccountClient {
     }
 
     private func requestResponse(_ path: String, method: String, body: Data? = nil,
-                                 csrf: String? = nil, authenticated: Bool = true) async throws -> (data: Data, status: Int) {
+                                 csrf: String? = nil, authenticated: Bool = true, claimReview: Bool = false) async throws -> (data: Data, status: Int) {
         try lifetime?.check()
         if authenticated && cookie == nil { throw CoreScopeAccountError.signedOut }
         try await MyNodesRequestAllowance.coreScopeCooldown.check(origin: APIClient(baseURL: origin).cacheIdentifier, now: .now)
@@ -416,6 +457,13 @@ actor CoreScopeAccountClient {
         if http.statusCode == 401 {
             if authenticated { cookie = nil; try save(nil) }
             throw authenticated ? CoreScopeAccountError.signedOut : CoreScopeAccountError.rejected
+        }
+        if claimReview {
+            if http.statusCode == 403 || http.statusCode == 404 { return (data, http.statusCode) }
+            if http.statusCode == 429 {
+                throw BeaconAPIError.rateLimited(until: BeaconRateLimit.retryDate(
+                    http.value(forHTTPHeaderField: "Retry-After"), now: .now))
+            }
         }
         if http.statusCode == 429 {
             let until = await MyNodesRequestAllowance.coreScopeCooldown.record(

@@ -87,6 +87,15 @@ class AccountSessionStore(context: Context) {
 
 /** No shared cookies/cache/interceptors or redirects: credentials never accompany public requests. */
 @Serializable
+data class AccountClaimRequest(val userId: Int, val displayName: String, val requestedAt: String)
+
+sealed interface AccountClaimReviewOutcome {
+    data class Done(val details: AccountRepeaterDetails) : AccountClaimReviewOutcome
+    data object Gone : AccountClaimReviewOutcome
+    data object ReviewInBrowser : AccountClaimReviewOutcome
+}
+
+@Serializable
 data class AccountRepeater(
     val pubkey: String,
     val name: String,
@@ -95,6 +104,7 @@ data class AccountRepeater(
     val lastHeard: String? = null,
     val status: String? = null,
     val comaintainers: List<String> = emptyList(),
+    val claimRequests: List<AccountClaimRequest> = emptyList(),
 ) {
     val title get() = name.ifBlank { pubkey.take(12) }
 }
@@ -113,6 +123,7 @@ data class AccountRepeaterDetails(
     val claimers: List<JsonObject>,
     val claimPending: Boolean = false,
     val claimNeedsApproval: Boolean = false,
+    val claimRequests: List<AccountClaimRequest> = emptyList(),
 )
 
 @Serializable
@@ -200,6 +211,23 @@ class CoreScopeAccountClient(
 
     suspend fun repeaterDetails(key: String): AccountRepeaterDetails =
         decodeRepeater(request("${repeaterPath(key)}/info"), key)
+
+    suspend fun approveClaimRequest(key: String, userId: Int): AccountClaimReviewOutcome =
+        reviewClaimRequest(key, userId, "approve")
+
+    suspend fun declineClaimRequest(key: String, userId: Int): AccountClaimReviewOutcome =
+        reviewClaimRequest(key, userId, "decline")
+
+    private suspend fun reviewClaimRequest(key: String, userId: Int, action: String): AccountClaimReviewOutcome {
+        val path = "${repeaterPath(key)}/claim-requests/$userId/$action"
+        val result = performRequest(path, "POST", null, me().csrfToken, true, claimReview = true)
+        return when (result.code) {
+            200 -> AccountClaimReviewOutcome.Done(decodeRepeater(result.body, key))
+            404 -> AccountClaimReviewOutcome.Gone
+            403 -> AccountClaimReviewOutcome.ReviewInBrowser
+            else -> throw AccountException(AccountException.Kind.RESPONSE)
+        }
+    }
 
     suspend fun claimRepeater(key: String): AccountRepeaterClaimOutcome {
         val path = "${repeaterPath(key)}/claim"
@@ -320,7 +348,7 @@ class CoreScopeAccountClient(
     }
 
     private suspend fun performRequest(path: String, method: String, body: String?,
-                                       csrf: String?, authenticated: Boolean): Result = lock.withLock {
+                                       csrf: String?, authenticated: Boolean, claimReview: Boolean = false): Result = lock.withLock {
         if (authenticated && cookie == null) throw AccountException(AccountException.Kind.SIGNED_OUT)
         myNodesCoreScopeCooldown.check(origin.toString(), System.currentTimeMillis())
         val url = origin.newBuilder().addPathSegments(path).build()
@@ -341,6 +369,12 @@ class CoreScopeAccountClient(
         if (result.code == 401) {
             if (authenticated) { cookie = null; persist(null) }
             throw AccountException(if (authenticated) AccountException.Kind.SIGNED_OUT else AccountException.Kind.REJECTED)
+        }
+        if (claimReview) {
+            if (result.code == 403 || result.code == 404) return@withLock result
+            if (result.code == 429) {
+                throw BeaconApiException.RateLimited(BeaconRateLimit.retryDate(result.retryAfter, System.currentTimeMillis()))
+            }
         }
         if (result.code == 429) {
             val until = myNodesCoreScopeCooldown.record(origin.toString(), result.retryAfter, System.currentTimeMillis())
